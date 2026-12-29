@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>L trains, live</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="L trains">
+<meta name="theme-color" content="#0c1322">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{
+  --night:#0c1322; --lake:#11203a; --grid:#18233a; --rail:#26334d;
+  --paper:#eef1f5; --soft:#9aa6ba; --faint:#5d6a82; --lamp:#ffb417;
+  --R:#d81e3f; --B:#00a1de; --G:#0aa648; --T:#a9744b; --P:#8a63d6; --V:#e27ea6; --O:#f9561c; --Y:#f9e300;
+  --sans:"Helvetica Neue",Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--night);color:var(--paper);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#board{height:100%;display:grid;gap:0 18px;grid-template-columns:min(42vw,66vh) minmax(0,1fr);grid-template-rows:auto auto minmax(120px,1fr);
+  grid-template-areas:"map head" "map strips" "map loop"}
+.view{position:relative;min-width:0;min-height:0}
+.view canvas{position:absolute;inset:0;width:100%;height:100%}
+#map{grid-area:map}
+#loop{grid-area:loop;border-top:1px solid var(--rail);margin:10px 14px 12px 0}
+#loop h2{position:absolute;left:0;top:8px;z-index:1;font-size:15px;font-weight:700;letter-spacing:-.01em}
+
+header{grid-area:head;display:flex;align-items:flex-end;gap:16px;padding:14px 14px 10px 0}
+#clock{font-size:clamp(34px,5.2vh,56px);font-weight:700;letter-spacing:-.035em;line-height:.9;font-variant-numeric:tabular-nums;white-space:nowrap}
+#clock small{font-size:.38em;font-weight:500;letter-spacing:0;color:var(--soft);margin-left:.25em}
+#say{flex:1;min-width:0;font-size:14px;line-height:1.3;color:var(--soft);padding-bottom:2px}
+#say b{display:block;color:var(--paper);font-weight:700;font-size:16px}
+#say.late{color:var(--lamp)}
+header button{font:600 13px var(--sans);color:var(--paper);background:none;border:1px solid var(--rail);border-radius:999px;padding:8px 13px;white-space:nowrap;cursor:pointer}
+header button[aria-pressed=true]{border-color:var(--lamp);color:var(--lamp)}
+header button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+
+#strips{grid-area:strips;display:grid;gap:14px;padding-right:14px;min-width:0}
+.strip{min-width:0}
+.strip h2{display:flex;align-items:center;font-size:15px;font-weight:700;letter-spacing:-.01em;color:#fff;border-radius:4px 4px 0 0;padding:6px 10px}
+.strip h2 span{margin-left:auto;font-weight:500;font-size:13px;opacity:.9}
+.strip[data-line=G] h2{background:#00843d}
+.strip[data-line=B] h2{background:#0086c0}
+.track{position:relative;height:40px;background:#0f182a}
+.track canvas{position:absolute;inset:0;width:100%;height:100%}
+.stops{display:grid;grid-template-columns:minmax(58px,.58fr) repeat(4,1.3fr) repeat(3,.58fr);grid-auto-rows:auto;align-items:center;background:#0f182a;border-radius:0 0 4px 4px;padding:0 0 10px;row-gap:6px}
+.stops>*{min-width:0;text-align:center}
+.stop h3{font-size:clamp(12.5px,1.3vw,15px);font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.stop.far h3{font-size:11px;font-weight:500;color:var(--faint);overflow:visible}
+.way{font-size:12px;line-height:1.2;color:var(--soft);text-align:left;padding-left:10px}
+.go b{display:block;font-size:clamp(20px,3vh,28px);font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--lamp);line-height:1}
+.go b small{font-size:.5em;font-weight:500;letter-spacing:0}
+.go b.due{color:#fff}
+.go b.plan{color:#a98538;font-weight:500}
+.go b.none{color:var(--faint);font-weight:500;font-size:13px;line-height:28px}
+.go i{display:block;font-style:normal;font-size:11.5px;color:var(--faint);min-height:14px;margin-top:2px;white-space:nowrap;overflow:hidden}
+.key{font-size:11.5px;color:var(--faint);padding:0 14px 0 0;margin-top:-6px}
+
+@media (orientation:portrait) and (min-width:700px){
+  #board{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head" "map loop" "strips strips";gap:0 10px}
+  header{padding:14px 16px 8px}
+  #strips{padding:0 16px 14px}
+  #loop{margin:0 16px 12px 0;border-top:0;border-left:1px solid var(--rail)}
+  #loop h2{left:12px}
+}
+@media (max-width:699px){
+  body{overflow:auto}
+  #board{display:flex;flex-direction:column;height:auto}
+  header{padding:12px;flex-wrap:wrap;order:0}#say{order:3;flex-basis:100%}#strips{order:1}#map{order:2}#loop{order:3}
+  #strips{padding:0 12px}
+  .stops{grid-template-columns:52px repeat(4,1fr)}.far{display:none}.stop h3{font-size:13px}.way{padding-left:6px;font-size:11px}
+  #map{height:150vw;margin-top:10px}
+  #loop{height:90vw;margin:0 12px 20px}
+}
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="view" id="map" role="img" aria-label="Map of the Chicago L with every train shown where it is now"><canvas></canvas><canvas></canvas></div>
+  <header>
+    <div id="clock"></div>
+    <p id="say" aria-live="polite"><b>Finding the trains</b>One moment.</p>
+    <button id="snd" aria-pressed="false">Chimes off</button>
+  </header>
+  <div id="strips"></div>
+  <div class="view" id="loop" role="img" aria-label="Close-up of the Loop"><h2>The Loop</h2><canvas></canvas><canvas></canvas></div>
+</div>
+<script src="geo.js?v=1"></script>
+<script>
+'use strict';
+const BUILD=1;
+const $=s=>document.querySelector(s), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL={};for(const k of 'RBGTPVOY')COL[k]=css('--'+k);
+const LANE={R:0,B:0,G:0,Y:0,T:1,P:2,V:-1,O:-2};
+const NAME={R:'Red',B:'Blue',G:'Green',T:'Brown',P:'Purple',V:'Pink',O:'Orange',Y:'Yellow'};
+
+/* ---------- ground: everything is kept in metres east and north of a point in the city ---------- */
+const KX=82874,KY=111320,M=(lat,lon)=>[(lon+87.75)*KX,(lat-41.88)*KY];
+const ST={};for(const k in GEO.st){const[n,la,lo]=GEO.st[k];ST[k]={id:k,name:n.replace(/ \(.*\)$/,'').replace('-Homan','').replace(/ Transit Center$/,''),p:M(la,lo)}}
+function mkPath(pts){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return{pts,cum,len:cum[cum.length-1]}}
+const SEG={},INTO={};   // SEG["G|a|b"] = track from a to b; INTO["G|b"] = every piece of track that ends at b
+for(const k in GEO.seg){const[L,a,b]=k.split('|'),pts=GEO.seg[k].map(p=>M(p[0],p[1]));SEG[k]=Object.assign(mkPath(pts),{a,b,L})}
+for(const k of Object.keys(SEG)){const s=SEG[k],r=s.L+'|'+s.b+'|'+s.a;if(!SEG[r])SEG[r]=Object.assign(mkPath(s.pts.slice().reverse()),{a:s.b,b:s.a,L:s.L,back:1})}
+for(const k in SEG){const s=SEG[k];(INTO[s.L+'|'+s.b]=INTO[s.L+'|'+s.b]||[]).push(s)}
+function track(L,a,b){return SEG[L+'|'+a+'|'+b]||(SEG[L+'|'+a+'|'+b]=Object.assign(mkPath([ST[a]?ST[a].p:ST[b].p,ST[b].p]),{a,b,L}))}
+function along(path,d){const{pts,cum}=path;if(d<=0||pts.length<2)return[pts[0][0],pts[0][1],(pts[1]||pts[0])[0]-pts[0][0],(pts[1]||pts[0])[1]-pts[0][1]];
+  let i=1;while(i<pts.length-1&&cum[i]<d)i++;const f=Math.min(1,(d-cum[i-1])/((cum[i]-cum[i-1])||1)),a=pts[i-1],b=pts[i];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,b[0]-a[0],b[1]-a[1]]}
+function nearest(path,p){let best=1e12,at=0;const{pts,cum}=path;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;
+  const f=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l2)),d=Math.hypot(p[0]-a[0]-dx*f,p[1]-a[1]-dy*f);if(d<best){best=d;at=cum[i-1]+(cum[i]-cum[i-1])*f}}return[best,at]}
+function tail(path,from){const pts=[along(path,from).slice(0,2)];for(let i=0;i<path.pts.length;i++)if(path.cum[i]>from)pts.push(path.pts[i]);if(pts.length<2)pts.push(path.pts[path.pts.length-1]);return mkPath(pts)}
+
+/* which side of the track a line's lane sits on, so lines that share track run side by side */
+const LC=M(41.8813,-87.6300),LB=[M(41.8757,-87.6353),M(41.8868,-87.6247)];
+function side(x,y,dx,dy){const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;if(Math.abs(dy)>=Math.abs(dx)?dy<0:dx<0){dx=-dx;dy=-dy}let nx=dy,ny=-dx;
+  if(x>LB[0][0]&&x<LB[1][0]&&y>LB[0][1]&&y<LB[1][1]&&nx*(x-LC[0])+ny*(y-LC[1])<0){nx=-nx;ny=-ny}return[nx,ny]}
+
+/* ---------- views: the whole system, and the Loop close up ---------- */
+const SHORE=[[42.12,-87.70],[42.075,-87.682],[42.05,-87.672],[42.02,-87.662],[41.985,-87.652],[41.96,-87.638],[41.93,-87.630],[41.912,-87.6235],[41.895,-87.612],[41.888,-87.611],[41.882,-87.616],[41.867,-87.614],[41.85,-87.608],[41.83,-87.601],[41.81,-87.586],[41.79,-87.575],[41.77,-87.561],[41.75,-87.545],[41.70,-87.52]].map(p=>M(p[0],p[1]));
+const TERM={'41050':['Linden',1],'40900':['Howard',1],'40890':["O'Hare",1,-1],'41290':['Kimball',-1],'40140':['Skokie',-1],'40020':['Harlem/Lake',-1],'40390':['Forest Park',-1],'40580':['54th/Cermak',0,1],'40930':['Midway',0,1],'40290':['Ashland/63rd',-1],'40720':['Cottage Grove',-1,1],'40450':['95th',1]};
+const NEAR={'40380':['Clark/Lake',0,-1],'41700':['Washington/Wabash',1,0],'40680':['Adams/Wabash',1,0],'40850':['Library',2.3,.3],'40160':['LaSalle/Van Buren',-.2,2.1],'40040':['Quincy',-1,0],'40730':['Washington/Wells',-1,0],
+  '40460':['Merchandise Mart',-1,0],'41160':['Clinton',0,-1],'40430':['Clinton',0,1],'41490':['Harrison',1,0],'40330':['Grand',1,0],'41510':['Morgan',0,-1],'40350':['UIC-Halsted',0,1]};
+const OAK=['40020','41350','40610','41260','40390','40980','40180','40010'],OAKSET=new Set(OAK);
+function bounds(ids,pad){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const k of ids){const p=ST[k].p;a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}return[a-pad,b-pad,c+pad,d+pad]}
+const VIEWS=[
+  {el:$('#map'),box:bounds(Object.keys(ST),1500),lane:2.3,w:2.3,dot:1.5,train:4.6,grid:1,terms:1},
+  {el:$('#loop'),box:[...M(41.8732,-87.6440),...M(41.8908,-87.6165)],lane:6.5,w:5,dot:3,train:7.5,names:1}];
+function fit(v){const r=v.el.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);v.W=r.width;v.H=r.height;v.dpr=dpr;
+  for(const c of v.el.querySelectorAll('canvas')){c.width=Math.max(1,Math.round(r.width*dpr));c.height=Math.max(1,Math.round(r.height*dpr))}
+  const[a,b,c,d]=v.box;v.s=Math.min(r.width/(c-a),r.height/(d-b));v.ox=r.width/2-(a+c)/2*v.s;v.oy=r.height/2+(b+d)/2*v.s;
+  v.k=Math.max(.7,Math.min(1.5,v.s/(v.grid?.0205:.19)));v.X=x=>x*v.s+v.ox;v.Y=y=>v.oy-y*v.s;paint(v)}
+function laneXY(v,L,x,y,dx,dy){const n=side(x,y,dx,dy),o=LANE[L]*v.lane*v.k;return[v.X(x)+n[0]*o,v.Y(y)-n[1]*o]}
+function paint(v){const g=v.el.querySelectorAll('canvas')[0].getContext('2d'),k=v.k;g.setTransform(v.dpr,0,0,v.dpr,0,0);g.clearRect(0,0,v.W,v.H);
+  if(v.grid){   // the city's mile grid, counted from State and Madison
+    const o=M(41.8819,-87.6278);g.strokeStyle=css('--grid');g.lineWidth=1;g.beginPath();
+    for(let n=-16;n<=10;n++){const x=Math.round(v.X(o[0]+n*1609.34))+.5;g.moveTo(x,0);g.lineTo(x,v.H)}
+    for(let n=-14;n<=16;n++){const y=Math.round(v.Y(o[1]+n*1609.34))+.5;g.moveTo(0,y);g.lineTo(v.W,y)}g.stroke()}
+  g.fillStyle=css('--lake');g.beginPath();g.moveTo(v.X(9e5),v.Y(SHORE[0][1]));for(const p of SHORE)g.lineTo(v.X(p[0]),v.Y(p[1]));g.lineTo(v.X(9e5),v.Y(SHORE[SHORE.length-1][1]));g.fill();
+  if(v.grid){const b=bounds(OAK,650);g.strokeStyle='#3a4a68';g.lineWidth=1;g.setLineDash([3,3]);g.strokeRect(v.X(b[0]),v.Y(b[3]),(b[2]-b[0])*v.s,(b[3]-b[1])*v.s);g.setLineDash([]);
+    g.fillStyle=css('--soft');g.font='600 '+Math.round(11*k)+'px '+css('--sans');g.textAlign='left';g.fillText('Oak Park',v.X(b[0]),v.Y(b[3])-5)}
+  v.at={};const done={};g.lineJoin='round';g.lineCap='round';
+  for(const L of 'YOVPTGBR'){g.strokeStyle=COL[L];g.lineWidth=v.w*k;g.beginPath();
+    for(const key in SEG){const s=SEG[key];if(s.L!==L||s.back||s.pts.length<2)continue;const u=L+(s.a<s.b?s.a+s.b:s.b+s.a);if(done[u])continue;done[u]=1;const p=s.pts;
+      for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],q=laneXY(v,L,p[i][0],p[i][1],b[0]-a[0],b[1]-a[1]);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);
+        if(!i)v.at[L+s.a]=v.at[L+s.a]||q;if(i===p.length-1)v.at[L+s.b]=v.at[L+s.b]||q}}
+    g.stroke()}
+  for(const key in v.at){const q=v.at[key];g.fillStyle=css('--night');g.beginPath();g.arc(q[0],q[1],v.dot*k+.9,0,7);g.fill();g.fillStyle='#d5dbe6';g.beginPath();g.arc(q[0],q[1],v.dot*k,0,7);g.fill()}
+  g.font='600 '+Math.round((v.names?12:11.5)*k)+'px '+css('--sans');g.lineWidth=3.5;g.strokeStyle=css('--night');g.fillStyle=v.names?css('--soft'):css('--paper');
+  const label=(t,x,y,al)=>{g.textAlign=al;g.strokeText(t,x,y);g.fillText(t,x,y)};
+  if(v.terms)for(const id in TERM){const[t,h,up]=TERM[id],p=ST[id].p;label(t,v.X(p[0])+(h>0?8:h<0?-8:0)*k,v.Y(p[1])+(up?up*(up>0?17:-9):4)*k,h>0?'left':h<0?'right':'center')}
+  if(v.names)for(const id in NEAR){const[t,ax,ay]=NEAR[id],p=ST[id].p,far=(2.9*v.lane+4)*k;label(t,v.X(p[0])+ax*far,v.Y(p[1])+(ay?ay*far+(ay>0?9*k:0):4*k),ax>0?'left':ax<0?'right':'center')}
+}
+
+/* ---------- trains: each one gets a plan from the feed (where it was, and when it reaches each next stop) and is moved along it ---------- */
+const trains=new Map(),rings=[],told=new Map();let feedAt=0,op=[],sound=localStorage.getItem('l.snd')||'off',ac=null;
+function makePlan(t,at){const[L,run,dest,lat,lon,late,pr]=t,p0=M(lat,lon),stops=[];
+  const jit=(parseInt(run,10)||0)*37%50-25;   // the feed speaks in whole minutes; this spreads the trains over the minute so they do not all arrive at once
+  for(let i=0;i<pr.length;i+=2)if(ST[pr[i]])stops.push({s:pr[i],t:at+Math.max(8,pr[i+1]*60+jit)});
+  if(!stops.length)return null;for(let i=1;i<stops.length;i++)if(stops[i].t<stops[i-1].t+45)stops[i].t=stops[i-1].t+45;
+  let best=null,bd=450,ba=0;for(const s of INTO[L+'|'+stops[0].s]||[]){const[d,a]=nearest(s,p0);if(d<bd){bd=d;ba=a;best=s}}
+  const legs=[{path:best?tail(best,ba):mkPath([p0,ST[stops[0].s].p]),t0:at,t1:Math.max(at+8,stops[0].t),from:best?best.a:null,to:stops[0].s,f0:best?ba/(best.len||1):0}];
+  for(let i=1;i<stops.length;i++){const gap=stops[i].t-stops[i-1].t;legs.push({path:track(L,stops[i-1].s,stops[i].s),t0:stops[i-1].t+Math.min(20,gap/3),t1:stops[i].t,from:stops[i-1].s,to:stops[i].s,f0:0})}
+  return{L,run,dest,late,legs,end:legs[legs.length-1].t1,key:L+run}}
+const ease=f=>f*f*(3-2*f);
+function where(pl,t){const g=pl.legs;let i=0;while(i<g.length-1&&t>g[i].t1)i++;const l=g[i];
+  const f=t<=l.t0?0:t>=l.t1?1:ease((t-l.t0)/(l.t1-l.t0)),q=along(l.path,f*l.path.len);
+  return{x:q[0],y:q[1],dx:q[2],dy:q[3],leg:l,f:l.f0+(1-l.f0)*f,still:t<=l.t0||t>=l.t1}}
+function take(doc){if(!doc||!doc.tr||doc.at<=feedAt)return;const now=Date.now()/1e3,seen=new Set();feedAt=doc.at;op=doc.op||[];
+  for(const t of doc.tr){const pl=makePlan(t,doc.at);if(!pl)continue;seen.add(pl.key);const old=trains.get(pl.key);
+    pl.next=0;while(pl.next<pl.legs.length&&pl.legs[pl.next].t1<=now)pl.next++;
+    if(old&&old.show){pl.from={x:old.show.x,y:old.show.y,t:now};pl.born=old.born}else pl.born=now;trains.set(pl.key,pl)}
+  for(const[k,pl]of trains)if(!seen.has(k)&&!pl.gone)pl.gone=now;
+  say()}
+function ping(pl,sid){const now=Date.now()/1e3,k=pl.key+sid;if(told.get(k)>now-240)return;told.set(k,now);rings.push({L:pl.L,sid,t:now,home:OAKSET.has(sid)});
+  if(sound==='all'||(sound==='oak'&&OAKSET.has(sid)))chime(OAKSET.has(sid))}
+function chime(home){if(!ac)return;const t=ac.currentTime,notes=home?[783.99,587.33]:[1318.5];notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;
+  g.gain.setValueAtTime(0,t+i*.32);g.gain.linearRampToValueAtTime(home?.22:.05,t+i*.32+.015);g.gain.exponentialRampToValueAtTime(.0008,t+i*.32+(home?1.5:.5));o.connect(g).connect(ac.destination);o.start(t+i*.32);o.stop(t+i*.32+1.6)})}
+
+/* ---------- the two Oak Park strips ---------- */
+const STRIPS=[];
+function buildStrips(){const el=$('#strips');for(const L of ['G','B']){const ids=GEO.strip[L],west=L==='G'?'Harlem/Lake':'Forest Park';
+  const sec=document.createElement('section');sec.className='strip';sec.dataset.line=L;
+  const row=(d,label)=>'<div class="way">'+label+'</div>'+ids.map((id,i)=>i>3?'<div class="far"></div>':d==='w'&&!i?'<div></div>':'<div class="go" data-id="'+id+'" data-d="'+d+'"><b class="none">&nbsp;</b><i></i></div>').join('');
+  sec.innerHTML='<h2>'+NAME[L]+' Line<span>'+(L==='G'?'Lake Street':'Eisenhower')+'</span></h2><div class="track"><canvas></canvas></div><div class="stops"><div></div>'+
+    ids.map((id,i)=>'<div class="stop'+(i>3?' far':'')+'"><h3>'+ST[id].name+'</h3></div>').join('')+row('e','to the Loop')+row('w','to '+west)+'</div>';
+  el.appendChild(sec);STRIPS.push({L,ids,sec,cv:sec.querySelector('canvas')})}
+  const k=document.createElement('p');k.className='key';k.textContent='Duller times are from the timetable: that train has not left its terminal yet.';el.appendChild(k)}
+function fitStrips(){for(const s of STRIPS){const r=s.cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);s.W=r.width;s.H=r.height;s.dpr=dpr;s.cv.width=Math.round(r.width*dpr);s.cv.height=Math.round(r.height*dpr);
+  const box=s.sec.querySelector('.stops').getBoundingClientRect();s.x=[...s.sec.querySelectorAll('.stop')].map(e=>{const b=e.getBoundingClientRect();return b.width?b.left+b.width/2-box.left:null})}}
+function stripX(s,w){const i=s.ids.indexOf(w.leg.to),j=w.leg.from?s.ids.indexOf(w.leg.from):-1;if(i<0||s.x[i]==null)return null;
+  const xi=s.x[i],xj=j>=0&&s.x[j]!=null?s.x[j]:i===s.ids.length-1||s.x[i+1]==null?s.W+30:null;if(xj==null)return w.f>.98?xi:null;return xj+(xi-xj)*w.f}
+function fmt(s){return s<45?'Due':Math.max(1,Math.round(s/60))+'<small> min</small>'}
+function boards(){const now=Date.now()/1e3;for(const o of op){
+  for(const d of ['e','w']){const row=document.querySelector('.go[data-id="'+o.id+'"][data-d="'+d+'"]');if(!row)continue;const list=(o[d]||[]).filter(a=>a[0]>now-25),b=row.querySelector('b'),i=row.querySelector('i');
+    if(!list.length||feedAt<now-1500){b.className='none';b.textContent='none yet';b.dataset.t='';i.textContent='';continue}
+    const left=list[0][0]-now,t=fmt(left);if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t}b.className=left<45?'due':list[0][1]?'plan':'';
+    i.textContent=list.length>1?'then '+list.slice(1,3).map(a=>Math.max(1,Math.round((a[0]-now)/60))).join(', '):''}}}
+
+/* ---------- drawing, about thirty times a second ---------- */
+function car(g,x,y,dx,dy,r,col,a,still){const l=Math.hypot(dx,dy)||1;g.globalAlpha=a;if(!still){g.strokeStyle=col;g.lineWidth=r*.9;g.lineCap='round';g.globalAlpha=a*.35;g.beginPath();g.moveTo(x,y);g.lineTo(x-dx/l*r*2.6,y+dy/l*r*2.6);g.stroke();g.globalAlpha=a}
+  g.fillStyle=col;g.globalAlpha=a*.28;g.beginPath();g.arc(x,y,r*1.9,0,7);g.fill();g.globalAlpha=a;g.fillStyle='#fff';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.fillStyle=col;g.beginPath();g.arc(x,y,r*.66,0,7);g.fill();g.globalAlpha=1}
+function frame(){const now=Date.now()/1e3;
+  for(const[k,pl]of trains){if(pl.gone&&now>pl.gone+1.5||now>pl.end+120){trains.delete(k);continue}
+    while(pl.next<pl.legs.length&&pl.legs[pl.next].t1<=now){if(now-pl.legs[pl.next].t1<30&&!pl.gone)ping(pl,pl.legs[pl.next].to);pl.next++}
+    const w=where(pl,now);if(pl.from){const f=Math.min(1,(now-pl.from.t)/5);if(f>=1)pl.from=null;else{const e=ease(f);w.x=pl.from.x+(w.x-pl.from.x)*e;w.y=pl.from.y+(w.y-pl.from.y)*e}}
+    w.a=Math.min(1,(now-pl.born)/1.5)*(pl.gone?Math.max(0,1-(now-pl.gone)/1.5):1)*(now>pl.end+45?.35:1);pl.show=w}
+  while(rings.length&&now-rings[0].t>4)rings.shift();
+  for(const v of VIEWS){const g=v.el.querySelectorAll('canvas')[1].getContext('2d'),k=v.k;g.setTransform(v.dpr,0,0,v.dpr,0,0);g.clearRect(0,0,v.W,v.H);
+    for(const r of rings){const q=v.at[r.L+r.sid];if(!q)continue;const f=(now-r.t)/(r.home?3:2.2);if(f>1)continue;
+      g.strokeStyle=r.home?'#fff':COL[r.L];g.lineWidth=(r.home?2.2:1.6)*k;g.globalAlpha=(1-f)*(1-f);g.beginPath();g.arc(q[0],q[1],(v.dot+2+f*(r.home?22:13)*(v.names?1.5:1))*k,0,7);g.stroke();
+      if(!v.names&&f<.85){g.globalAlpha=Math.min(1,(1-f)*2.2);g.font='600 '+Math.round(11*k)+'px '+css('--sans');const t=ST[r.sid].name,right=q[0]<v.W-90;g.textAlign=right?'left':'right';g.lineWidth=3;g.strokeStyle=css('--night');g.strokeText(t,q[0]+(right?9:-9)*k,q[1]-7*k);g.fillStyle='#fff';g.fillText(t,q[0]+(right?9:-9)*k,q[1]-7*k)}
+      g.globalAlpha=1}
+    for(const pl of trains.values()){const w=pl.show;if(!w)continue;const q=laneXY(v,pl.L,w.x,w.y,w.dx,w.dy);if(q[0]<-20||q[0]>v.W+20||q[1]<-20||q[1]>v.H+20)continue;car(g,q[0],q[1],w.dx,w.dy,v.train*k*.82,COL[pl.L],w.a,w.still)}}
+  for(const s of STRIPS){const g=s.cv.getContext('2d'),y=s.H/2;g.setTransform(s.dpr,0,0,s.dpr,0,0);g.clearRect(0,0,s.W,s.H);
+    const x0=s.x[0],grad=g.createLinearGradient(0,0,s.W,0);grad.addColorStop(0,COL[s.L]);grad.addColorStop(.82,COL[s.L]);grad.addColorStop(1,'rgba(15,24,42,0)');
+    g.strokeStyle=grad;g.lineWidth=7;g.lineCap='round';g.beginPath();g.moveTo(x0,y);g.lineTo(s.W,y);g.stroke();
+    s.x.forEach((x,i)=>{if(x==null)return;g.fillStyle='#fff';g.beginPath();g.arc(x,y,i<4?6.5:4,0,7);g.fill();g.fillStyle='#0f182a';g.beginPath();g.arc(x,y,i<4?3.4:1.8,0,7);g.fill()});
+    for(const r of rings){const i=s.ids.indexOf(r.sid);if(r.L!==s.L||i<0||s.x[i]==null)continue;const f=(now-r.t)/3;if(f>1)continue;g.strokeStyle='#fff';g.lineWidth=2;g.globalAlpha=(1-f)*(1-f);g.beginPath();g.arc(s.x[i],y,8+f*13,0,7);g.stroke();g.globalAlpha=1}
+    for(const pl of trains.values()){if(pl.L!==s.L||!pl.show)continue;const x=stripX(s,pl.show);if(x==null||x>s.W+20)continue;const east=!/^(Harlem|Forest)/.test(pl.dest),yy=y+(east?-9:9),a=pl.show.a;
+      g.globalAlpha=a;g.fillStyle='#fff';g.beginPath();g.roundRect(x-15,yy-6,30,12,4);g.fill();g.fillStyle=COL[s.L];g.fillRect(x-12,yy-3,24,6);g.fillStyle=css('--lamp');g.beginPath();g.arc(x+(east?13.5:-13.5),yy,2,0,7);g.fill();g.globalAlpha=1}}
+}
+let tick=0;function loop(){requestAnimationFrame(loop);if(++tick&1||document.hidden)return;frame()}
+
+/* ---------- words, clock, feed ---------- */
+function say(){const now=Date.now()/1e3,el=$('#say'),n=[...trains.values()].filter(p=>!p.gone).length,age=now-feedAt;
+  const at=new Date(feedAt*1e3).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'});
+  el.classList.toggle('late',feedAt>0&&age>420);
+  if(!feedAt){if(!FEED)el.innerHTML='<b>No train feed here</b>Open this page from its web address.';return}
+  if(age>1500)el.innerHTML='<b>No fresh train positions</b>The last ones came at '+at+'. The page keeps trying every half minute.';
+  else if(age>420)el.innerHTML='<b>'+n+' trains, running behind</b>Positions are from '+at+' and carried forward on the predicted times.';
+  else el.innerHTML='<b>'+n+' trains on the L</b>Positions read at '+at+', moved along on CTA\u2019s predicted times.'}
+function clock(){const p=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}).split(' ');$('#clock').innerHTML=p[0]+'<small>'+(p[1]||'')+'</small>'}
+const Q=new URLSearchParams(location.search),host=location.hostname,repo=location.pathname.split('/')[1];
+const FEED=Q.get('feed')||(host.endsWith('.github.io')&&repo?'https://raw.githubusercontent.com/'+host.split('.')[0]+'/'+repo+'/trains/':'');
+async function get(name){try{const r=await fetch(FEED+name,{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}}
+async function pull(){if(!FEED)return;const now=Date.now()/1e3;let best=null;
+  // each minute of the hour has its own file, so a fresh one is never hidden behind a five-minute-old copy
+  for(const back of [65,125,185]){const d=await get(String(Math.floor((now-back)/60)%60).padStart(2,'0')+'.json');if(d&&d.at>now-600&&(!best||d.at>best.at))best=d;if(best&&best.at>now-150)break}
+  if(!best){const d=await get('now.json');if(d)best=d}
+  if(best)take(best);say()}
+const SND={off:'Chimes off',oak:'Chimes: Oak Park',all:'Chimes: every stop'};
+function sndLabel(){const b=$('#snd'),live=sound!=='off'&&ac;b.textContent=sound!=='off'&&!ac?'Tap for chimes':SND[sound];b.setAttribute('aria-pressed',live?'true':'false')}
+$('#snd').onclick=()=>{if(sound!=='off'&&!ac){}else sound=sound==='off'?'oak':sound==='oak'?'all':'off';localStorage.setItem('l.snd',sound);
+  if(sound!=='off'){ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();chime(true)}sndLabel()};
+async function awake(){try{if('wakeLock'in navigator&&!document.hidden)await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{awake();if(!document.hidden)pull()});
+function layout(){VIEWS.forEach(fit);fitStrips()}
+buildStrips();layout();new ResizeObserver(layout).observe($('#board'));
+clock();sndLabel();awake();loop();pull();
+setInterval(()=>{clock();boards()},1000);setInterval(pull,30000);setInterval(say,20000);
+setInterval(async()=>{try{const r=await fetch('version.json?'+Date.now(),{cache:'no-store'});if(r.ok&&(await r.json()).v>BUILD)location.reload()}catch(e){}},9e5);
+window.L={trains,rings,take,VIEWS,STRIPS};
+</script>
+</body>
+</html>
