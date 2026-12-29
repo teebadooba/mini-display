@@ -7,13 +7,16 @@
 
   {"at": seconds since 1970 when read,
    "tr": [[line, run, destination, lat, lon, 0 moving / 1 delayed, [station, minutes, station, minutes, ...]], ...]   line: R B G T(brown) P V(pink) O Y
-   "op": [{"id", "n": name, "l": "G"/"B", "e": [[arrives at (seconds since 1970), 0 live / 1 timetable], ...] toward the city, "w": [...] toward Harlem/Lake or Forest Park}]}
+   "op": [{"id", "n": name, "l": "G"/"B", "e": [[arrives at (seconds since 1970), 0 live / 1 timetable], ...] toward the city, "w": [...] toward Harlem/Lake or Forest Park}],
+   "mt": Metra trains from Metra's timetable, shaped like "tr" but with no position: the list starts with the station the train last left (see metra.py)}
+The last entry of "op" is Metra's Oak Park station ("l": "M"), all from the timetable.
 
 The source is the feed behind the CTA's own train map. It does not let a web page on another site read it, which is why this copy exists.
 Trains that have not left Harlem/Lake or Forest Park yet are not in it, so those come from the timetable (oakpark-sched.json, made from the CTA's
 schedule download; when it runs out the timetable trains simply stop showing). Uses only Python's standard library and curl."""
 import datetime, json, os, re, subprocess, sys, time
 from zoneinfo import ZoneInfo
+import metra
 
 URL = "https://www.transitchicago.com/traintracker/PredictionMap/tmTrains.aspx?line=R,P,Y,B,V,G,T,O&MaxPredictions=40"
 OP = [("40020", "HARLEM/LAKE", "G"), ("41350", "OAK PARK", "G"), ("40610", "RIDGELAND", "G"), ("41260", "AUSTIN", "G"),
@@ -71,26 +74,31 @@ def oakpark(tr, now, sched):
         out.append({"id": sid, "n": name, "l": line, "e": sorted(e)[:4], "w": sorted(w)[:4]})
     return out
 
-def read(sched):
+def read(sched, mt=None):
     body = get(URL)
     if not body: return None
     try: tr = trains(body)
     except Exception as x: print("trains: could not read the answer (%s)" % x); return None
     now = int(time.time())
-    return {"at": now, "tr": tr, "op": oakpark(tr, now, sched)}
+    doc = {"at": now, "tr": tr, "op": oakpark(tr, now, sched)}
+    if mt:
+        try: doc["mt"] = mt.trains(now); doc["op"].append(mt.oakpark(now))
+        except Exception as x: print("metra: skipped (%s)" % x)
+    return doc
 
 def main():
     try: sched = json.load(open(os.path.join(HERE, "oakpark-sched.json")))
     except Exception: sched = {}
+    mt = metra.load()   # Metra's timetable, downloaded afresh by every run
     if sys.argv[1] == "once":
-        doc = read(sched)
+        doc = read(sched, mt)
         if not doc: sys.exit("no answer")
         json.dump(doc, open(sys.argv[2], "w"), separators=(",", ":")); print(len(doc["tr"]), "trains"); return
     d, end = sys.argv[2], time.time() + int(sys.argv[3])
     git = lambda *a: subprocess.run(("git", "-C", d) + a, capture_output=True, text=True)
     while time.time() < end:
         try:
-            doc = read(sched)
+            doc = read(sched, mt)
             if doc:
                 s = json.dumps(doc, separators=(",", ":"))
                 for f in ("%02d.json" % (doc["at"] // 60 % 60), "now.json"): open(os.path.join(d, f), "w").write(s)
