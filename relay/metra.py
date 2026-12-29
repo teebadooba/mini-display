@@ -9,7 +9,7 @@ when Metra's live feeds can be read (they need the key Metra gives out; the work
   live(key) -> Live, or None when the feeds do not answer. Without it everything is the timetable: a late train still shows on time.
 
 Only trains that are between two stations the map knows are given, so a train appears as it comes into the picture."""
-import csv, datetime, io, json, math, os, re, struct, subprocess, zipfile
+import csv, datetime, io, json, math, os, re, struct, subprocess, time, zipfile
 from zoneinfo import ZoneInfo
 
 URL = "https://schedules.metrarail.com/gtfs/schedule.zip"
@@ -49,11 +49,15 @@ def one(m, f, d=None):
         if k == f: return v
     return d
 
-def ask(name, key):
-    # the key goes to curl on its standard input, so it is not on the command line or in any log
-    r = subprocess.run(["curl", "-s", "-m", "20", "--fail", "-A", "mini-display relay", "-K", "-"], capture_output=True,
-                       input=('header = "Authorization: Bearer %s"\nurl = "%s%s"\n' % (key, FEEDS, name)).encode())
-    return r.stdout if r.returncode == 0 and r.stdout else None
+def ask(name, key, tries=3):
+    # the key goes to curl on its standard input, so it is not on the command line or in any log.
+    # Metra's server answers about one request in ten with an error, sometimes for half a minute, so ask again a few times
+    for n in range(tries):
+        if n: time.sleep(4)
+        r = subprocess.run(["curl", "-s", "-m", "8", "--fail", "-A", "mini-display relay", "-K", "-"], capture_output=True,
+                           input=('header = "Authorization: Bearer %s"\nurl = "%s%s"\n' % (key, FEEDS, name)).encode())
+        if r.returncode == 0 and r.stdout: return r.stdout
+    return None
 
 class Live:
     """at: when Metra made the feed. pos: {(trip, day): (lat, lon, when seen)}. upd: {(trip, day): {stop number: predicted arrival}}. off: cancelled trips."""
@@ -83,7 +87,7 @@ def live(key):
     try:
         p = ask("positions", key)
         if not p: print("metra: the live feed did not answer"); return None
-        return Live(p, ask("tripupdates", key))
+        return Live(p, ask("tripupdates", key, 2))
     except Exception as x: print("metra: could not read the live feed (%s)" % x); return None
 
 def place(c, at, la, lo):
@@ -147,9 +151,12 @@ class Timetable:
                     if f > 0.97: i, f = i + 1, 0.0
                     # a train that has finished keeps its number while it stands at the terminal or rolls to the yard: Metra predicts nothing more for it
                     if (not u and now > c[-1][1]) or (i == n - 2 and u.get(c[-1][3], now) < now - 120): i, f = n - 1, 0.0
-                    late = max(0, now - c[i][2]) if f < 0.03 else now - (c[i][2] + f * (c[i + 1][1] - c[i][2]))
-                    if i == n - 1: late = max(0, now - c[i][1])
+                    late = max(0, p[2] - c[i][2]) if f < 0.03 else p[2] - (c[i][2] + f * (c[i + 1][1] - c[i][2]))   # late when it was seen
+                    if i == n - 1: late = max(0, p[2] - c[i][1])
                     late = max(-600, min(4 * 3600, late))
+                    # far behind with no prediction from Metra: most often a train set standing in a yard under a train's number, so do not believe it
+                    if late > 600 and not u and i < n - 1: i = f = late = None
+                    if late is not None and now - p[2] > 75 and i < n - 1: i = f = None   # seen a while ago (a reading kept from an earlier minute): go by the clock from how late it was
             if late is None and u:
                 for s in c:
                     if s[3] in u: late = u[s[3]] - s[1]; break
@@ -205,7 +212,7 @@ def load():
     except Exception as x: print("metra: could not read the timetable (%s)" % x); return None
 
 if __name__ == "__main__":
-    import sys, time
+    import sys
     t = load(); now = int(sys.argv[1]) if len(sys.argv) > 1 else int(time.time()); lv = live(os.environ.get("METRA_KEY", "")); tr = t.trains(now, lv)
     print(len(tr), "trains,", sum(1 for x in tr if len(x) > 7), "of them live,", len(json.dumps(tr, separators=(",", ":"))), "bytes"); print(tr[:2]); o = t.oakpark(now, lv)
     for k in "ew": print(k, [datetime.datetime.fromtimestamp(x[0], TZ).strftime("%H:%M") + ("" if x[1] else " live, %d late" % x[2]) for x in o[k]])

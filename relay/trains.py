@@ -25,6 +25,7 @@ OP = [("40020", "HARLEM/LAKE", "G"), ("41350", "OAK PARK", "G"), ("40610", "RIDG
       ("40390", "FOREST PARK", "B"), ("40980", "HARLEM", "B"), ("40180", "OAK PARK", "B"), ("40010", "AUSTIN", "B")]
 WEST = {"G": "Harlem/Lake", "B": "Forest Park"}   # a train bound there is heading away from the city
 HERE = os.path.dirname(os.path.abspath(__file__))
+KEPT = []   # the last good reading of Metra's live feed, for the minutes when its server does not answer
 
 def get(url):
     r = subprocess.run(["curl", "-s", "-m", "20", "--fail", "-A", "mini-display relay", url], capture_output=True)
@@ -77,6 +78,11 @@ def oakpark(tr, now, sched):
     return out
 
 def read(sched, mt=None):
+    lv = None
+    if mt:   # Metra first: its server sometimes needs asking a few times, and the L's minutes count from the moment the CTA is read
+        lv = metra.live(os.environ.get("METRA_KEY", "").strip())
+        if lv: KEPT[:] = [lv]
+        elif KEPT and time.time() - KEPT[0].at < 240: lv = KEPT[0]; print("metra: using the reading from %d s ago" % (time.time() - lv.at))
     body = get(URL)
     if not body: return None
     try: tr = trains(body)
@@ -85,11 +91,10 @@ def read(sched, mt=None):
     doc = {"at": now, "tr": tr, "op": oakpark(tr, now, sched)}
     if mt:
         try:
-            lv = metra.live(os.environ.get("METRA_KEY", "").strip())
-            if lv and abs(now - lv.at) < 300: doc["ml"] = lv.at
             doc["mt"] = mt.trains(now, lv); doc["op"].append(mt.oakpark(now, lv))
+            if lv and abs(now - lv.at) < 300: doc["ml"] = lv.at
         except Exception as x:
-            print("metra: live feed skipped (%s)" % x); doc.pop("ml", None)
+            print("metra: live feed skipped (%s)" % x)
             try: doc["mt"] = mt.trains(now); doc["op"] = doc["op"][:len(OP)] + [mt.oakpark(now)]
             except Exception as y: print("metra: skipped (%s)" % y)
     return doc

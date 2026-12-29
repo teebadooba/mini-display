@@ -103,7 +103,7 @@ body.nometra .strip[data-line=M],body.nometra .mnote{display:none}
 <script src="metra.js?v=1"></script>
 <script>
 'use strict';
-const BUILD=4;
+const BUILD=5;
 const $=s=>document.querySelector(s), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const COL={};for(const k of 'RBGTPVOY')COL[k]=css('--'+k);
 const LANE={R:0,B:0,G:0,Y:0,T:1,P:2,V:-1,O:-2};
@@ -115,11 +115,11 @@ const ST={};for(const k in GEO.st){const[n,la,lo]=GEO.st[k];ST[k]={id:k,name:n.r
 function mkPath(pts){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return{pts,cum,len:cum[cum.length-1]}}
 const SEG={},INTO={};   // SEG["G|a|b"] = track from a to b; INTO["G|b"] = every piece of track that ends at b
 for(const k in GEO.seg){const[L,a,b]=k.split('|'),pts=GEO.seg[k].map(p=>M(p[0],p[1]));SEG[k]=Object.assign(mkPath(pts),{a,b,L})}
-/* Metra: the same tables, marked m. Its trains come from the timetable, so they are drawn quieter than the L */
+/* Metra: the same tables, marked m. Its track is drawn as a pale double line (the map sign for a railway) so it reads apart from the L's solid colours */
 const MNAME={OTC:'Ogilvie',CUS:'Union Station',LSS:'LaSalle Street',MILLENNIUM:'Millennium',VANBUREN:'Van Buren'};
 const tint=h=>{const n=parseInt(h,16),c=[n>>16,n>>8&255,n&255],dark=(c[0]*299+c[1]*587+c[2]*114)/1000<105;return'rgb('+c.map(v=>dark?Math.round(v+(255-v)*.45):v).join(',')+')'};
 const HASM=typeof METRA!=='undefined';
-if(HASM){for(const k in METRA.lines)COL[k]=tint(METRA.lines[k].color);for(const k in METRA.st){const[n,la,lo]=METRA.st[k];ST[k]={id:k,name:MNAME[k]||n,p:M(la,lo),m:1}}
+if(HASM){for(const k in METRA.lines){COL[k]=tint(METRA.lines[k].color);LANE[k]=-1.7}for(const k in METRA.st){const[n,la,lo]=METRA.st[k];ST[k]={id:k,name:MNAME[k]||n,p:M(la,lo),m:1}}
   for(const k in METRA.seg){const[L,a,b]=k.split('|'),pts=METRA.seg[k].map(p=>M(p[0],p[1]));SEG[k]=Object.assign(mkPath(pts),{a,b,L,m:1})}}
 for(const k of Object.keys(SEG)){const s=SEG[k],r=s.L+'|'+s.b+'|'+s.a;if(!SEG[r])SEG[r]=Object.assign(mkPath(s.pts.slice().reverse()),{a:s.b,b:s.a,L:s.L,back:1,m:s.m})}
 for(const k in SEG){const s=SEG[k];(INTO[s.L+'|'+s.b]=INTO[s.L+'|'+s.b]||[]).push(s)}
@@ -161,10 +161,13 @@ function paint(v){const g=v.el.querySelectorAll('canvas')[0].getContext('2d'),k=
   if(v.grid){const b=bounds(OAK,650);g.strokeStyle='#3a4a68';g.lineWidth=1;g.setLineDash([3,3]);g.strokeRect(v.X(b[0]),v.Y(b[3]),(b[2]-b[0])*v.s,(b[3]-b[1])*v.s);g.setLineDash([]);
     g.fillStyle=css('--soft');g.font='600 '+Math.round(11*k)+'px '+css('--sans');g.textAlign='left';g.fillText('Oak Park',v.X(b[0]),v.Y(b[3])-5)}
   v.at={};const done={};g.lineJoin='round';g.lineCap='round';
-  if(metraOn){g.strokeStyle='#3a4863';g.lineWidth=(v.grid?1.5:3.2)*k;g.beginPath();
-    for(const key in SEG){const s=SEG[key];if(!s.m||s.back)continue;const p=s.pts;for(let i=0;i<p.length;i++)i?g.lineTo(v.X(p[i][0]),v.Y(p[i][1])):g.moveTo(v.X(p[0][0]),v.Y(p[0][1]));
-      v.at[s.L+s.a]=[v.X(p[0][0]),v.Y(p[0][1])];v.at[s.L+s.b]=[v.X(p[p.length-1][0]),v.Y(p[p.length-1][1])]}
-    g.stroke();g.fillStyle='#6f7d97';const r=(v.grid?1.1:2.6)*k;for(const id in ST)if(ST[id].m){const q=ST[id].p;g.fillRect(v.X(q[0])-r,v.Y(q[1])-r,r*2,r*2)}}
+  if(metraOn){const road=(col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();
+      for(const key in SEG){const s=SEG[key];if(!s.m||s.back)continue;const p=s.pts;
+        for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],q=laneXY(v,s.L,p[i][0],p[i][1],b[0]-a[0],b[1]-a[1]);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);
+          if(!i)v.at[s.L+s.a]=q;if(i===p.length-1)v.at[s.L+s.b]=q}}
+      g.stroke()};
+    road('#93a1bd',(v.grid?3.1:5.4)*k);road(css('--night'),(v.grid?1.2:2.2)*k);
+    g.fillStyle='#c3cce0';const r=(v.grid?1.5:3)*k,seen={};for(const key in v.at){const q=v.at[key],u=Math.round(q[0])+','+Math.round(q[1]);if(seen[u])continue;seen[u]=1;g.fillRect(q[0]-r,q[1]-r,r*2,r*2)}}
   const mat=v.at;v.at={};
   for(const L of 'YOVPTGBR'){g.strokeStyle=COL[L];g.lineWidth=v.w*k;g.beginPath();
     for(const key in SEG){const s=SEG[key];if(s.L!==L||s.back||s.pts.length<2)continue;const u=L+(s.a<s.b?s.a+s.b:s.b+s.a);if(done[u])continue;done[u]=1;const p=s.pts;
@@ -176,7 +179,8 @@ function paint(v){const g=v.el.querySelectorAll('canvas')[0].getContext('2d'),k=
   g.font='600 '+Math.round((v.names?12:11.5)*k)+'px '+css('--sans');g.lineWidth=3.5;g.strokeStyle=css('--night');g.fillStyle=v.names?css('--soft'):css('--paper');
   const label=(t,x,y,al)=>{g.textAlign=al;g.strokeText(t,x,y);g.fillText(t,x,y)};
   if(v.terms)for(const id in TERM){const[t,h,up]=TERM[id],p=ST[id].p;label(t,v.X(p[0])+(h>0?8:h<0?-8:0)*k,v.Y(p[1])+(up?up*(up>0?17:-9):4)*k,h>0?'left':h<0?'right':'center')}
-  if(v.names&&metraOn){g.fillStyle='#7f8da8';for(const id in MNEAR){if(!ST[id])continue;const[t,ax,ay]=MNEAR[id],p=ST[id].p;label(t,v.X(p[0])+ax*9*k,v.Y(p[1])+(ay?ay*9*k:4*k),ax>0?'left':ax<0?'right':'center')}g.fillStyle=css('--soft')}
+  if(v.grid&&metraOn)metraNames(v,g,label);
+  if(v.names&&metraOn){g.fillStyle='#c3cce0';for(const id in MNEAR){if(!ST[id])continue;const[t,ax,ay]=MNEAR[id],p=ST[id].p;label(t,v.X(p[0])+ax*9*k,v.Y(p[1])+(ay?ay*9*k:4*k),ax>0?'left':ax<0?'right':'center')}g.fillStyle=css('--soft')}
   if(v.names)for(const id in NEAR){const[t,ax,ay]=NEAR[id],p=ST[id].p,far=(2.9*v.lane+4)*k;label(t,v.X(p[0])+ax*far,v.Y(p[1])+(ay?ay*far+(ay>0?9*k:0):4*k),ax>0?'left':ax<0?'right':'center')}
 }
 
@@ -218,7 +222,7 @@ function buildStrips(){const el=$('#strips');for(const L of ['G','B']){const ids
     ids.map((id,i)=>'<div class="stop'+(i>3?' far':'')+'"><h3>'+ST[id].name+'</h3></div>').join('')+row('e','to the Loop')+row('w','to '+west)+'</div>';
   el.appendChild(sec);STRIPS.push({L,ids,sec,cv:sec.querySelector('canvas')})}
   const m=document.createElement('section');m.className='strip';m.dataset.line='M';m.innerHTML='<div class="mrow"><h2>Metra at Oak Park</h2>'+[['e','to Chicago'],['w','to Elburn']].map(d=>'<div class="go" data-id="OAKPARK" data-d="'+d[0]+'"><span>'+d[1]+'</span><b class="none">&nbsp;</b><i></i></div>').join('')+'</div>';el.appendChild(m);
-  const k=document.createElement('p');k.className='key';k.innerHTML='Duller times are from the timetable, not from a moving train.'+(HASM?'<span class="mnote"> Metra data comes from Metra, which does not sponsor or endorse this page.</span>':'');el.appendChild(k)}
+  const k=document.createElement('p');k.className='key';k.innerHTML='Duller times are from the timetable.'+(HASM?'<span class="mnote"> Squares are Metra trains, edged amber when 5 minutes late or more. Data from Metra, which does not sponsor or endorse this page.</span>':'');el.appendChild(k)}
 function fitStrips(){for(const s of STRIPS){const r=s.cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);s.W=r.width;s.H=r.height;s.dpr=dpr;s.cv.width=Math.round(r.width*dpr);s.cv.height=Math.round(r.height*dpr);
   const box=s.sec.querySelector('.stops').getBoundingClientRect();s.x=[...s.sec.querySelectorAll('.stop')].map(e=>{const b=e.getBoundingClientRect();return b.width?b.left+b.width/2-box.left:null})}}
 function stripX(s,w){const i=s.ids.indexOf(w.leg.to),j=w.leg.from?s.ids.indexOf(w.leg.from):-1;if(i<0||s.x[i]==null)return null;
@@ -228,12 +232,21 @@ function boards(){const now=Date.now()/1e3;for(const o of op){
   for(const d of ['e','w']){const row=document.querySelector('.go[data-id="'+o.id+'"][data-d="'+d+'"]');if(!row)continue;const list=(o[d]||[]).filter(a=>a[0]>now-25),b=row.querySelector('b'),i=row.querySelector('i');
     if(!list.length||feedAt<now-1500){b.className='none';b.textContent='none yet';b.dataset.t='';i.textContent='';continue}
     const hm=a=>new Date(a*1e3).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}).replace(/ [AP]M/,'');
-    if(o.l==='M'){const left=list[0][0]-now,t=left>5940?hm(list[0][0]):fmt(left);if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t}b.className=left<45?'due':list[0][1]?'plan':'';i.textContent=hm(list[0][0])+(list[0][2]>=2?' ('+list[0][2]+' min late)':'')+(list[1]?', then '+hm(list[1][0]):'');continue}
+    if(o.l==='M'){const left=list[0][0]-now,t=left>5940?hm(list[0][0]):fmt(left);if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t}b.className=left<45?'due':list[0][1]?'plan':'';i.textContent=hm(list[0][0])+(list[0][2]>=2?', '+list[0][2]+' min late':list[1]?', then '+hm(list[1][0]):'');continue}
     const left=list[0][0]-now,t=fmt(left);if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t}b.className=left<45?'due':list[0][1]?'plan':'';
     i.textContent=list.length>1?'then '+list.slice(1,3).map(a=>Math.max(1,Math.round((a[0]-now)/60))).join(', '):''}}}
 
 /* ---------- drawing, about thirty times a second ---------- */
-function box(g,x,y,r,col,a){g.globalAlpha=a;g.fillStyle='#fff';g.fillRect(x-r,y-r,r*2,r*2);g.fillStyle=col;g.fillRect(x-r+1.3,y-r+1.3,r*2-2.6,r*2-2.6);g.globalAlpha=1}
+/* each Metra line is named at its last station inside the picture, on the side away from the city */
+const MSHORT={BNSF:'BNSF',HC:'Heritage','MD-N':'Milw North','MD-W':'Milw West',ME:'Electric',NCS:'North Central',RI:'Rock Island',SWS:'SouthWest','UP-N':'UP North','UP-NW':'UP Northwest','UP-W':'UP West'};
+function metraNames(v,g,label){const k=v.k,used=[];g.font='700 '+Math.round(10.5*k)+'px '+css('--sans');
+  for(const L in METRA.lines){let best=null,bd=0;for(const key in SEG){const s=SEG[key];if(s.L!==L||!s.m)continue;const q=v.at[L+s.b];if(!q||q[0]<26||q[0]>v.W-26||q[1]<16||q[1]>v.H-12)continue;
+      const d=Math.hypot(ST[s.b].p[0]-LC[0],ST[s.b].p[1]-LC[1]);if(d>bd){bd=d;best=q}}
+    if(!best||bd<9000)continue;const t=MSHORT[L]||L,w=g.measureText(t).width,right=best[0]>v.W*.55;let x=best[0]+(right?-8:8)*k,y=best[1]+(best[1]>v.H*.5?-7:13)*k;
+    const cx=x+(right?-w/2:w/2);for(let n=0;n<4&&used.some(u=>Math.abs(u[1]-y)<12*k&&Math.abs(u[0]-cx)<(u[2]+w)/2+6);n++)y+=(best[1]>v.H*.5?-12:12)*k;
+    used.push([cx,y,w]);g.fillStyle=COL[L];label(t,x,y,right?'right':'left')}
+  g.fillStyle=css('--paper')}
+function box(g,x,y,r,col,a,late){g.globalAlpha=a*.3;g.fillStyle=col;g.fillRect(x-r*1.75,y-r*1.75,r*3.5,r*3.5);g.globalAlpha=a;g.fillStyle=late?'#ffc533':'#fff';g.fillRect(x-r,y-r,r*2,r*2);g.fillStyle=col;const e=Math.max(1.5,r*.3);g.fillRect(x-r+e,y-r+e,r*2-e*2,r*2-e*2);g.globalAlpha=1}
 function car(g,x,y,dx,dy,r,col,a,still){const l=Math.hypot(dx,dy)||1;g.globalAlpha=a;if(!still){g.strokeStyle=col;g.lineWidth=r*.9;g.lineCap='round';g.globalAlpha=a*.35;g.beginPath();g.moveTo(x,y);g.lineTo(x-dx/l*r*2.6,y+dy/l*r*2.6);g.stroke();g.globalAlpha=a}
   g.fillStyle=col;g.globalAlpha=a*.28;g.beginPath();g.arc(x,y,r*1.9,0,7);g.fill();g.globalAlpha=a;g.fillStyle='#fff';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.fillStyle=col;g.beginPath();g.arc(x,y,r*.66,0,7);g.fill();g.globalAlpha=1}
 function frame(){const now=Date.now()/1e3;
@@ -247,7 +260,7 @@ function frame(){const now=Date.now()/1e3;
       g.strokeStyle=r.home?'#fff':COL[r.L]||'#9aa6ba';g.lineWidth=(r.home?2.2:1.6)*k;g.globalAlpha=(1-f)*(1-f);g.beginPath();g.arc(q[0],q[1],(v.dot+2+f*(r.home?22:13)*(v.names?1.5:1))*k,0,7);g.stroke();
       if(!v.names&&f<.85){g.globalAlpha=Math.min(1,(1-f)*2.2);g.font='600 '+Math.round(11*k)+'px '+css('--sans');const t=ST[r.sid].name,right=q[0]<v.W-90;g.textAlign=right?'left':'right';g.lineWidth=3;g.strokeStyle=css('--night');g.strokeText(t,q[0]+(right?9:-9)*k,q[1]-7*k);g.fillStyle='#fff';g.fillText(t,q[0]+(right?9:-9)*k,q[1]-7*k)}
       g.globalAlpha=1}
-    for(const pl of trains.values()){const w=pl.show;if(!w)continue;const q=laneXY(v,pl.L,w.x,w.y,w.dx,w.dy);if(q[0]<-20||q[0]>v.W+20||q[1]<-20||q[1]>v.H+20)continue;pl.m?box(g,q[0],q[1],v.train*k*.6,COL[pl.L],w.a):car(g,q[0],q[1],w.dx,w.dy,v.train*k*.82,COL[pl.L],w.a,w.still)}}
+    for(const pl of trains.values()){const w=pl.show;if(!w)continue;const q=laneXY(v,pl.L,w.x,w.y,w.dx,w.dy);if(q[0]<-20||q[0]>v.W+20||q[1]<-20||q[1]>v.H+20)continue;pl.m?box(g,q[0],q[1],v.train*k*.88,COL[pl.L],w.a,pl.late>=5):car(g,q[0],q[1],w.dx,w.dy,v.train*k*.82,COL[pl.L],w.a,w.still)}}
   for(const s of STRIPS){const g=s.cv.getContext('2d'),y=s.H/2;g.setTransform(s.dpr,0,0,s.dpr,0,0);g.clearRect(0,0,s.W,s.H);
     const x0=s.x[0],grad=g.createLinearGradient(0,0,s.W,0);grad.addColorStop(0,COL[s.L]);grad.addColorStop(.82,COL[s.L]);grad.addColorStop(1,'rgba(15,24,42,0)');
     g.strokeStyle=grad;g.lineWidth=7;g.lineCap='round';g.beginPath();g.moveTo(x0,y);g.lineTo(s.W,y);g.stroke();
