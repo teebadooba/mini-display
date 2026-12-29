@@ -1,0 +1,7 @@
+{
+ "channels": {"Markiplier": "UC7_YxT-KID8kRbqZo7MyscQ", "Northernlion": "UC3tNpTOHsTnkmbwztCs30sA"},
+ "movies": "https://www.rottentomatoes.com/cnapi/browse/movies_in_theaters/sort:popular",
+ "local": "https://blockclubchicago.org/feed/",
+ "localBy": "Block Club",
+ "trains": "https://www.transitchicago.com/api/1.0/routes.aspx?outputType=JSON&type=rail"
+}

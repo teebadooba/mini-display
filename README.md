@@ -16,6 +16,9 @@ The page reads the feeds itself, from the device it runs on, so nothing needs to
 the National Weather Service, ESPN's scoreboards, the US Geological Survey and Iowa State's radar pictures.
 Headlines (NPR) and planes (adsb.fi) do not allow a web page on another site to read them, so the job in
 `.github/workflows/feeds.yml` reads those two every few minutes and leaves them in `live.json` on the `data` branch.
+The same job reads four more things for the Now showing, New uploads, Chicago and L trains modes (`relay/extra.py`):
+movies in theaters with their review scores, new uploads from the YouTube channels listed in `relay/extra.json`,
+Block Club Chicago's headlines and the CTA's status for each L line. To follow other channels, edit `relay/extra.json`.
 
 ## Files
 
