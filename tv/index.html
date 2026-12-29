@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mini display on a TV</title>
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="../icon-512.png">
+<style>
+/* Everything here is sized in vw, so it reads the same from the couch on any TV, whatever the browser calls a pixel. */
+html,body{margin:0;height:100%;background:#000;overflow:hidden;color:#fff3d6;font:600 1.5vw/1.3 system-ui,Roboto,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+#f{position:fixed;top:0;left:0;width:100%;height:100%;border:0;background:#000}
+#menu{position:fixed;top:0;left:0;bottom:0;width:36vw;background:#170d2bf2;border-right:.2vw solid #ff6f7d;padding:2.2vw 1.6vw 1.6vw;display:flex;flex-direction:column}
+#menu.grid{width:100%;border-right:0;background:#170d2bf7}
+#menu[hidden],#hint[hidden],#opt[hidden],#toast[hidden]{display:none}
+h1{font-size:2.2vw;line-height:1.1;margin:0 0 .4vw}#sub{font-weight:400;font-size:1.25vw;opacity:.8;margin:0 0 1vw;min-height:1.6vw}
+#list,#grid{flex:1;overflow:hidden auto;scrollbar-width:none;margin:0 -.4vw;padding:.4vw}
+#list::-webkit-scrollbar,#grid::-webkit-scrollbar{display:none}
+.row{padding:.7vw 1vw;border-radius:.8vw;margin-bottom:.3vw;cursor:pointer;border:.2vw solid transparent}
+.row.on{background:#ff6f7d;color:#2b1023}.row.off{opacity:.4}.row.more::after{content:"  ›"}
+#grid{display:none;grid-template-columns:repeat(8,1fr);gap:.8vw;align-content:start}
+#menu.grid #grid{display:grid}#menu.grid #list{display:none}
+.cell{border:.25vw solid transparent;border-radius:.8vw;padding:.4vw;text-align:center;font-size:1.05vw;line-height:1.2;cursor:pointer;background:#3c2760}
+.cell canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;border-radius:.5vw;margin-bottom:.3vw}
+.cell.on{border-color:#ff6f7d;background:#ff6f7d;color:#2b1023}.cell.cur{box-shadow:0 0 0 .2vw #fff3d6}
+.cell.out canvas{opacity:.25;filter:grayscale(1)}.cell.out span{text-decoration:line-through;opacity:.7}
+#keys{font-weight:400;font-size:1.1vw;opacity:.7;margin:1vw 0 0}
+#hint,#toast{position:fixed;left:50%;bottom:5vh;transform:translateX(-50%);background:#170d2be6;border:.15vw solid #fff3d655;border-radius:3vw;padding:.7vw 1.8vw;white-space:nowrap;pointer-events:none}
+#opt{position:fixed;left:1.2vw;top:1.2vw;font:inherit;color:#fff;background:#222c;border:.15vw solid #fff5;border-radius:.8vw;padding:.5vw 1.2vw;cursor:pointer}
+#awake{position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+</style></head><body>
+<iframe id="f" title="The mini display" allow="autoplay; fullscreen; screen-wake-lock"></iframe>
+<button id="opt" hidden>Options</button>
+<div id="hint" role="status" hidden>Press OK for options. Left and Right change the screen.</div>
+<div id="toast" role="status" hidden></div>
+<div id="menu" role="dialog" aria-label="Options" hidden><h1 id="head"></h1><p id="sub"></p><div id="list"></div><div id="grid"></div><p id="keys"></p></div>
+<video id="awake" muted playsinline></video>
+<script>
+// The mini display for a TV. The display itself is the ordinary page one folder up, shown here edge to edge.
+// This page adds what a TV needs: it opens straight to the picture, it answers a remote (Left, Right, OK, Back),
+// and it has a menu big enough to read from the couch. Every menu row presses a button on the ordinary page,
+// so anything that page learns to do keeps working here.
+// Address options: ?saver shows the picture only (the TV app uses it for the screensaver); ?app is set by the TV app.
+(function(){'use strict';
+var BUILD=1,q=new URLSearchParams(location.search),APP=q.has('app'),SAVER=q.has('saver'),COLS=8;
+var $=function(i){return document.getElementById(i)},f=$('f'),menu=$('menu'),list=$('list'),grid=$('grid');
+var store=function(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+store('fill','1');if(store('wide')===null)store('wide','1');  // the page reads these as it starts: fill the screen, side panel on unless he switched it off
+var doc=null,ready=false,view=null,sel=0,rows=[],back=0,wantSound=!SAVER&&store('tvsnd')==='1',timers={};
+var I=function(id){return doc&&doc.getElementById(id)},filled=function(){return !!doc&&doc.body.classList.contains('fill')};
+var click=function(id){var b=I(id);if(b&&!b.disabled)b.click()},pressed=function(b){return !!b&&b.getAttribute('aria-pressed')==='true'};
+var later=function(name,ms,fn){clearTimeout(timers[name]);timers[name]=setTimeout(fn,ms)};
+var say=function(t,ms){var e=$('toast');e.textContent=t;e.hidden=false;$('hint').hidden=true;later('toast',ms||2200,function(){e.hidden=true})};
+
+// ---- the page inside
+var start=function(){ready=false;doc=null;f.src='../index.html'};
+f.addEventListener('load',function(){try{doc=f.contentDocument}catch(e){doc=null}if(!doc||!doc.body)return;ready=false;
+ var s=doc.createElement('style');s.textContent='body.fill.idle,body.fill.idle *{cursor:none!important}';doc.head.appendChild(s);
+ var w=f.contentWindow;w.addEventListener('keydown',onKey,true);w.addEventListener('pointermove',stir,true);w.addEventListener('pointerdown',stir,true);
+ var tries=0,wait=setInterval(function(){var v=I('ver');if(v&&v.textContent){clearInterval(wait);ready=true;if(!filled())click('fill');sound();if(!SAVER&&!view){$('hint').hidden=false;later('hint',9000,function(){$('hint').hidden=true})}}
+  else if(++tries>160){clearInterval(wait);start()}},250)});  // forty seconds without a picture: load it again
+// Sound has to be asked for again each time the page loads. A browser wants a key press first; the TV app does not.
+var sound=function(){if(!wantSound||!ready)return;if(!APP&&!(navigator.userActivation&&navigator.userActivation.hasBeenActive))return;wantSound=false;if(!pressed(I('snd')))click('snd')};
+var title=function(){var s=doc&&doc.querySelector('.modes button[aria-pressed=true] span');return s?s.textContent:''};
+
+// ---- the menu. A row is a button or a list on the page inside (id), a way into another list (go), or something this page does (fn).
+var label=function(b,over){if(!b)return '';var own=b.textContent.trim();
+ if(b.tagName==='SELECT'){var o=b.options[b.selectedIndex],t=o?o.textContent.trim():'';return over&&t.indexOf(':')<0?over+': '+t:t}
+ if(own.indexOf(':')>=0&&!over)return own;return (over||own)+(b.hasAttribute('aria-pressed')?': '+(pressed(b)?'on':'off'):'')};
+var full=function(){var d=document.documentElement;try{(d.requestFullscreen||d.webkitRequestFullscreen).call(d)}catch(e){}close()};
+var VIEWS={
+ main:{head:'Mini display',keys:'Up and Down to move. OK to change. Back to close.',rows:function(){var r=[{t:'Pick a mode',go:'modes'},{id:'auto',over:'Loop through the modes'},{id:'shuffle'},{id:'arts',over:'Art and games in the loop'},{id:'seas'},
+   {id:'look',over:'Look'},{id:'wide',over:'Side panel'},{t:'What the side panel shows',go:'rail'},{t:'Take modes out of the loop',go:'strike'},{id:'snd',over:'Sound'},{id:'fx'},{id:'say'},{id:'cast'},{id:'castnow'}];
+   if(!APP&&!document.fullscreenElement&&(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen))r.push({t:'Full screen',fn:full});
+   if(APP)r.push({t:'Use this as the TV screensaver',fn:function(){location.href='minidisplay://screensaver'}});
+   r.push({t:'Back to the picture',fn:function(){close()}});return r.filter(function(x){return !x.id||I(x.id)})}},
+ rail:{head:'Side panel',sub:'Pick what sits beside the picture, top to bottom, as far as the room goes.',keys:'OK switches a line on or off. Back when done.',rows:function(){return [].map.call(doc.querySelectorAll('#railset button'),function(b){return {el:b}})}},
+ modes:{head:'Pick a mode',sub:'It stays for three minutes, then the loop carries on.',keys:'Arrows to move. OK to show it. Back to go back.',tiles:true},
+ strike:{head:'Take modes out of the loop',sub:'A struck mode is skipped by the loop. It still shows when you pick it.',keys:'OK strikes a mode or puts it back. Back when done.',tiles:true}};
+var tiles=function(){return [].slice.call(doc.querySelectorAll('#info button,#art button,#season button'))};
+var open=function(v,at){if(!ready)return;if(view==='strike'&&pressed(I('strike')))click('strike');view=v;var V=VIEWS[v];$('head').textContent=V.head;$('sub').textContent=V.sub||'';$('keys').textContent=V.keys;
+ menu.className=V.tiles?'grid':'';menu.hidden=false;$('hint').hidden=$('opt').hidden=$('toast').hidden=true;
+ if(V.tiles){if(pressed(I('reorder')))click('reorder');if((v==='strike')!==pressed(I('strike')))click('strike');rows=tiles();sel=Math.max(0,rows.findIndex(pressed))}else{rows=V.rows();sel=at||0}
+ draw();idle()};
+var close=function(){if(view==='strike'&&pressed(I('strike')))click('strike');view=null;menu.hidden=true;clearTimeout(timers.idle)};
+var idle=function(){later('idle',90000,close)};  // a menu left open closes itself
+var mark=function(){var k=(VIEWS[view].tiles?grid:list).children;for(var i=0;i<k.length;i++)k[i].classList.toggle('on',i===sel);if(k[sel]&&k[sel].scrollIntoView)k[sel].scrollIntoView({block:'nearest'})};
+var draw=function(){var V=VIEWS[view],box=V.tiles?grid:list;list.textContent=grid.textContent='';
+ rows.forEach(function(r,i){var d=document.createElement('div');
+  if(V.tiles){d.className='cell'+(pressed(r)?' cur':'')+(r.classList.contains('out')?' out':'');var c=document.createElement('canvas'),s=document.createElement('span'),from=r.querySelector('canvas');c.width=c.height=120;
+   try{var g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(from,0,0,from.width,from.width,0,0,120,120)}catch(e){}s.textContent=r.textContent;d.appendChild(c);d.appendChild(s)}
+  else{var b=r.el||(r.id?I(r.id):null);d.className='row'+(r.go?' more':'')+(b&&b.disabled?' off':'');d.textContent=r.t||label(b,r.over)}
+  d.onclick=function(){sel=i;mark();act(1)};d.onpointermove=function(){if(sel!==i){sel=i;mark()}};box.appendChild(d)});mark()};
+var act=function(dir){var r=rows[sel],V=VIEWS[view];if(!r)return;idle();
+ if(V.tiles){r.click();if(view==='modes'){close();say(title())}else draw();return}
+ if(r.go){back=sel;return open(r.go)}if(r.fn)return r.fn();
+ var b=r.el||I(r.id);if(!b||b.disabled)return;
+ if(b.tagName==='SELECT'){var o=[].filter.call(b.options,function(x){return !x.hidden&&!x.disabled}),i=o.indexOf(b.options[b.selectedIndex]);b.value=o[(i+dir+o.length)%o.length].value;b.dispatchEvent(new Event('change'))}else b.click();
+ if(r.id==='snd')store('tvsnd',pressed(b)?'1':'0');draw()};
+
+// ---- the remote. Returns 'exit' when Back had nothing left to close, so the TV app knows to leave.
+var key=function(n){stir();sound();if(SAVER)return 'exit';if(!ready)return n==='back'?'exit':'';
+ if(!view){if(!filled()){click('fill');return ''}  // the controls page is showing: any key goes back to the picture
+  if(n==='left'||n==='right'){click(n==='left'?'prev':'next');say(title());return ''}
+  if(n==='play'){click('auto');say(pressed(I('auto'))?'Looping through the modes':'Holding this mode');return ''}
+  if(n==='back')return 'exit';open('main');return ''}
+ idle();var V=VIEWS[view],n0=rows.length;
+ if(n==='back'){if(view==='main')close();else open('main',back);return ''}
+ if(n==='ok')act(1);
+ else if(V.tiles){var to=sel+(n==='left'?-1:n==='right'?1:n==='up'?-COLS:n==='down'?COLS:0);if(n==='down'&&to>=n0&&(sel/COLS|0)<((n0-1)/COLS|0))to=n0-1;if(to>=0&&to<n0){sel=to;mark()}}
+ else if(n==='up'||n==='down'){sel=(sel+(n==='up'?n0-1:1))%n0;mark()}
+ else if(n==='left'||n==='right'){var r=rows[sel];if(r.go||r.fn){if(n==='right')act(1)}else act(n==='left'?-1:1)}
+ return ''};
+var NAMES={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Enter:'ok',' ':'ok',Escape:'back',Backspace:'back',BrowserBack:'back',GoBack:'back',MediaPlayPause:'play',ContextMenu:'menu',F1:'menu'};
+function onKey(e){var n=NAMES[e.key]||(e.keyCode===10009||e.keyCode===461?'back':e.keyCode===415||e.keyCode===19||e.keyCode===179?'play':'');
+ if(!n||SAVER||e.ctrlKey||e.metaKey||e.altKey)return;if(ready&&!view&&!filled()&&n!=='back')return;  // on the controls page the keys belong to it; Back returns to the picture
+ if(key(n)!=='exit'){e.preventDefault();e.stopImmediatePropagation()}}
+addEventListener('keydown',onKey,true);
+// a mouse, or a remote that moves a pointer: show an Options button for a few seconds
+function stir(){if(SAVER||view||!ready||!filled())return;$('opt').hidden=false;later('opt',4000,function(){$('opt').hidden=true})}
+addEventListener('pointermove',stir);$('opt').onclick=function(){open('main')};
+window.miniTV={key:key,view:function(){return view||''}};
+
+// ---- keeping the TV awake, and keeping this page current
+var awake=function(){try{if(document.visibilityState==='visible'&&navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){})}catch(e){}};
+document.addEventListener('visibilitychange',awake);awake();
+if(!APP)try{var c=document.createElement('canvas'),x=c.getContext('2d'),v=$('awake');c.width=c.height=2;setInterval(function(){x.fillStyle=(Date.now()/1000|0)&1?'#000':'#010101';x.fillRect(0,0,2,2)},1000);v.srcObject=c.captureStream(1);v.play().catch(function(){})}catch(e){}  // a browser that ignores the request above still stays awake for a playing video
+setInterval(function(){fetch('version.json?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.v>BUILD&&!view)location.reload()}).catch(function(){})},9e5);
+start();
+})();
+</script></body></html>
