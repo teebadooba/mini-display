@@ -247,6 +247,12 @@ def build(cfg, prev=None):
     if cfg.get("sun"):
         import sky
         part(["sun"], lambda: {"sun": sky.build(get, cfg["sun"], now, prev.get("sun"))}, "uat", 840)
+    if cfg.get("box"):   # the Chicago teams' box scores: read every time, because a game that is on moves
+        import box
+        try: doc["box"] = box.build(get, clean, now, prev.get("box"))
+        except Exception as e:
+            print("extra: box failed (%s)" % e)
+            if "box" in prev: doc["box"] = prev["box"]
     if cfg.get("cast"):
         def c():
             got = {}
@@ -303,6 +309,22 @@ def cpp(doc):
                  % (", ".join("%sf" % k for k in (u.get("kf") or [-1])), ", ".join("%sf" % k for k in (u.get("kd") or [0, 0, 0])[:3]), ", ".join(str(k) for k in (u.get("gd") or [0, 0, 0])[:3])))
         if u.get("sp"):
             o.append("  { static const SunSpot S[] = {" + ", ".join("{%d, %d, %d}" % tuple(x) for x in u["sp"]) + "}; for (auto &x : S) u.spot[u.nspot++] = x; }")
+    bx = doc.get("box")
+    if bx:
+        o.append("#define PUT(d, s) snprintf(d, sizeof d, \"%s\", s)")
+        for g in bx[:5]:
+            l = ["  { BoxGame &g = now.box[now.nbox++]; g = BoxGame(); PUT(g.lg, %s); g.tm = %d; g.st = %d; PUT(g.det, %s); g.at = %du; g.chiHome = %d; g.nls = %d;" % (q(g["lg"]), g["tm"], g["st"], q(g["det"]), g["at"], int(g["chi"] == "h"), max(len(g["a"]["ls"]), len(g["h"]["ls"])))]
+            for k, side in (("away", g["a"]), ("home", g["h"])):
+                l.append("    PUT(g.%s.ab, %s); g.%s.score = %d; g.%s.col = rgb(0x%s); PUT(g.%s.rec, %s); { static const int16_t L[] = {%s}; int i = 0; for (int16_t v : L) if (i < 12) g.%s.ls[i++] = v; }" % (k, q(side["n"]), k, side["s"], k, side["c"], k, q(side["r"]), ", ".join(str(x) for x in (side["ls"] or [0])), k))
+            if g.get("x"): l.append("    g.hasRhe = true; " + " ".join("g.%s.rhe[%d] = %d;" % (k, i, g["x"][j][i]) for j, k in enumerate(("away", "home")) for i in range(3)))
+            for t in g["sec"][:4]:
+                l.append("    { BoxSec &c = g.sec[g.nsec++]; PUT(c.title, %s); %s" % (q(t["t"]), " ".join("PUT(c.hd[c.ncol++], %s);" % q(h) for h in t["hd"][:5])))
+                for r in t["r"][:9]: l.append("      { BoxRow &w = c.row[c.nrow++]; PUT(w.name, %s); %s }" % (q(r[0]), " ".join("PUT(w.v[%d], %s);" % (i, q(v)) for i, v in enumerate(r[1:6]))))
+                l.append("    }")
+            for x in g["n"][:4]: l.append("    PUT(g.note[g.nnote++], %s);" % q(x))
+            l.append("  }")
+            o += l
+        o.insert(o.index("void sampleExtra() {") + 1, "  now.nbox = 0;")
     o.append("}")
     return "\n".join(o) + "\n"
 
@@ -327,6 +349,8 @@ if __name__ == "__main__":
         if os.path.exists(os.path.join(d, "sw")):   # saved 2026-12-29 about 11:45 in the morning, Chicago time
             import sky
             doc["sun"] = sky.build(lambda n: open(os.path.join(d, "sw", n), "rb").read(), {"scales": "scales.json", "kp": "kpf.json", "wind": "wind.json", "mag": "mag.json", "daily": "dsi.txt", "regions": "regions.json", "flare": "flare.json"}, 1798566300)
+        if os.path.exists(os.path.join(d, "box", "box.json")):   # real games of late December 2026, and the Cubs' last game of the season so that baseball can be seen
+            doc["box"] = json.load(open(os.path.join(d, "box", "box.json")))
         sys.stdout.write(cpp(doc))
     else:
         print(json.dumps(build(cfg), indent=1))

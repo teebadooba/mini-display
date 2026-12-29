@@ -52,5 +52,6 @@
   "regions": "https://services.swpc.noaa.gov/json/solar_regions.json",
   "flare": "https://services.swpc.noaa.gov/json/goes/primary/xray-flares-latest.json"
  },
- "cinema": "https://www.classiccinemas.com/program?location=lake&date={date}"
+ "cinema": "https://www.classiccinemas.com/program?location=lake&date={date}",
+ "box": true
 }
