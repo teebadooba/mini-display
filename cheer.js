@@ -2,14 +2,16 @@
 // celebration in the picture with the team's song over it in YouTube's own player, or an 8-bit tune from the program when no video can play.
 // Nothing here may ever stop the page: every way in from outside goes through safe().
 (() => {
-// The links the display ships with, as team number: {s: scoring link, w: winning link}. Filled in by the organizer; whatever is typed in the settings wins over it.
-// Teams: 0 Bears, 1 Blackhawks, 2 Bulls (they only win), 3 Cubs, 4 White Sox.
-const DEFAULTS = {
-  0: {s: 'https://youtu.be/vjqCCOuzpFQ', w: 'https://youtu.be/vjqCCOuzpFQ'},   // "Bear Down, Chicago Bears" (the label's own upload)
-  1: {s: 'https://youtu.be/sEXHeTcxQy4', w: 'https://youtu.be/sEXHeTcxQy4'},   // The Fratellis, "Chelsea Dagger" (the band's channel)
-  2: {w: 'https://youtu.be/OkC_oi0ksuw'},                                       // The Alan Parsons Project, "Sirius" (the band's channel)
-  3: {w: 'https://youtu.be/UxZVuBzFVyI'},                                       // Steve Goodman, "Go Cubs Go" (the label's own upload); a home run plays the 8-bit tune
-  4: {s: 'https://youtu.be/x3YWJjOKnn0', w: 'https://youtu.be/FRlTjErEDPQ'}};  // "Let's Go, Go-Go White Sox" (the team's channel); Steam, "Na Na Hey Hey Kiss Him Goodbye" (the label's own upload)
+// The songs the display ships with, as team number: {s: scoring song, w: winning song}; whatever is typed in the settings wins over it.
+// A song is {id: Apple's number for it, n: title, by: artist, u: the address of its 30-second preview when this was written, at: its page}, or {q: words to look it up by}.
+// Teams: 0 Bears, 1 Blackhawks, 2 Bulls (they only win), 3 Cubs and 4 White Sox (a home run plays the 8-bit tune).
+const SONG = {
+  bears: {id: 1452664724, n: "Bear Down Chicago Bears", by: "Chicago Symphony Chorus, Chicago Symphony Orchestra & Sir Georg Solti", u: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/86/2b/6a/862b6a75-19c6-87e1-9fce-7c2508d48ba0/mzaf_2119637975274768364.plus.aac.p.m4a", at: "https://music.apple.com/us/album/bear-down-chicago-bears/1452664430?i=1452664724"},
+  hawks: {id: 1440665911, n: "Chelsea Dagger", by: "The Fratellis", u: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a4/67/8d/a4678d04-4125-1063-8f19-56e2b89be514/mzaf_18100635507020859706.plus.aac.p.m4a", at: "https://music.apple.com/us/album/chelsea-dagger/1440665897?i=1440665911"},
+  bulls: {id: 1205670757, n: "Sirius", by: "The Alan Parsons Project", u: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/00/b0/6e/00b06e73-eb20-cf42-9b67-3fc681ef2d6c/mzaf_7342564557588261005.plus.aac.p.m4a", at: "https://music.apple.com/us/album/sirius/1205670750?i=1205670757"},
+  cubs: {id: 1220221656, n: "Go Cubs Go", by: "Steve Goodman", u: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/17/79/f0/1779f0c6-7ecd-5de8-49e7-8f9735f8829a/mzaf_11599642650299611440.plus.aac.p.m4a", at: "https://music.apple.com/us/album/go-cubs-go/1220221641?i=1220221656"},
+  soxwin: {id: 1434901987, n: "Na Na Hey Hey Kiss Him Goodbye", by: "Steam", u: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f7/2d/b2/f72db2cb-ce45-418d-7ff2-ca95d28c6e37/mzaf_10829331557726212152.plus.aac.p.m4a", at: "https://music.apple.com/us/album/na-na-hey-hey-kiss-him-goodbye/1434901719?i=1434901987"}};
+const DEFAULTS = {0: {s: SONG.bears, w: SONG.bears}, 1: {s: SONG.hawks, w: SONG.hawks}, 2: {w: SONG.bulls}, 3: {w: SONG.cubs}, 4: {w: SONG.soxwin}};  // a White Sox home run plays the 8-bit tune: their own fight song is not in Apple's catalogue
 
 const GOAL = 0, TOUCHDOWN = 1, HOMER = 2, WIN = 3, CHEER = 22;
 const TEAMS = [  // l: league, a: ESPN's short names for the team, k: the score worth celebrating, then the made-up words "Try it" uses
@@ -19,7 +21,7 @@ const TEAMS = [  // l: league, a: ESPN's short names for the team, k: the score 
   {n: 'Cubs', l: 'mlb', a: ['CHC'], k: HOMER, song: 'Home run song', who: 'MURPHY', line: 'STL 2  CHC 5'},
   {n: 'White Sox', l: 'mlb', a: ['CHW', 'CWS'], k: HOMER, song: 'Home run song', who: 'RAMIREZ', line: 'DET 3  CHW 4'}];
 const FEED = {nfl: 5, nba: 6, nhl: 7, mlb: 8}, SPORT = {nfl: 'football/nfl', nhl: 'hockey/nhl', mlb: 'baseball/mlb'};
-const PICTURE = 14, PATIENCE = 6, FIRST = 12, WAITING = 3;  // seconds of picture without a video, seconds a video gets to start (in a player that is there, and in a new one), celebrations that may wait
+const PICTURE = 14, PATIENCE = 6, FIRST = 12, WAITING = 3, PREVIEW = 30, DAY = 864e5;  // seconds of picture without a video, seconds a video gets to start (in a player that is there, and in a new one), celebrations that may wait
 const GAP = 6e5;     // a game not seen for ten minutes (the network was out, the tablet slept) starts over from a new baseline: old news is not celebrated
 const SETTLE = 6e4;  // a score that went down must stay down this long to be believed: ESPN's copies are not all equally fresh
 const STALE = 3e5;   // a celebration that could not be shown for five minutes (the page was paused or hidden) is dropped
@@ -48,8 +50,64 @@ const parse = text => {  // any usual YouTube link, or a bare id, to {id, at}; n
   const w = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(t), c = /^(?:(\d+):)?(\d+):(\d+)$/.exec(t), p = w || c;
   return {id, at: p ? (+p[1] || 0) * 3600 + (+p[2] || 0) * 60 + (+p[3] || 0) : 0};
 };
-const link = (t, k) => { const f = k === WIN ? 'w' : 's', v = saved[t]?.[f] ?? DEFAULTS[t]?.[f]; return typeof v === 'string' ? v : '' };
+// What a team's box holds: the words the person typed, or the song the display ships with, or nothing. A YouTube link means a video, other words a song to look up.
+const wish = (t, k) => { const f = k === WIN ? 'w' : 's', v = saved[t]?.[f]; return typeof v === 'string' ? v.trim() : DEFAULTS[t]?.[f] || '' };
+const choice = (t, k) => { const w = wish(t, k); if (!w) return null; if (typeof w === 'object') return {song: w}; const v = parse(w); return v ? {video: v} : {song: {q: w}} };
 const clip = t => { const c = Math.round(+saved[t]?.c); return c ? Math.min(60, Math.max(10, c)) : 30 };
+
+// ---- the songs: 30-second previews from Apple's public catalogue, found by number or by words and remembered for a day.
+// They play in one audio element of the page's own, started once in the Sound tap: that is what lets a phone or tablet play them later by itself.
+const APPLE = 'https://itunes.apple.com/';
+let book = {}, deck = null, asking = false, again = false, shown = () => {};
+const key = s => s.id ? 'i' + s.id : 'q' + s.q.toLowerCase().replace(/\s+/g, ' ');
+const apple = u => { try { const a = new URL(u); return a.protocol === 'https:' && /(^|\.)apple\.com$/.test(a.hostname) ? a.href : '' } catch { return '' } };
+const known = s => { const b = book[key(s)]; return b?.u ? b : s.u ? s : null };  // the freshest address first, then the one the display shipped with
+const fresh = s => { const b = book[key(s)]; return !!b && apart(Date.now(), b.t) < (b.u ? DAY : 36e5) };
+const take = (s, r) => {
+  const u = r && r.kind === 'song' ? apple(r.previewUrl) : '';
+  book[key(s)] = u ? {u, n: String(r.trackName || '').slice(0, 80), by: String(r.artistName || '').slice(0, 80), at: apple(r.trackViewUrl), t: Date.now()} : {none: true, t: Date.now()};
+  const old = Object.keys(book); if (old.length > 40) for (const k of old.sort((a, b) => book[a].t - book[b].t).slice(0, old.length - 40)) delete book[k];
+  store('cheersongs', JSON.stringify(book));
+};
+const bits = t => String(t || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(Boolean);
+const best = (q, found) => { const had = new Set(bits(q)); return found.find(r => bits(r.trackName).every(w => had.has(w))) || found[0] || null };  // the first whose whole title was typed: a search for "Sirius" by its band puts the band's biggest hit first
+const wanted = () => TEAMS.flatMap((T, t) => [T.k === undefined ? null : choice(t, T.k), choice(t, WIN)]).map(c => c?.song).filter(Boolean);
+const lookUp = async () => {  // asks Apple about the songs not asked about lately: the numbered ones in one question, typed words one by one
+  if (asking) { again = true; return } asking = true;
+  try {
+    const ask = async q => JSON.parse(text.decode(await get(APPLE + q + '&country=US', 12000))).results || [];
+    const stale = wanted().filter(s => !fresh(s)), ids = [...new Set(stale.filter(s => s.id).map(s => s.id))];
+    if (ids.length) { const found = await ask('lookup?id=' + ids.join(',') + '&entity=song'); for (const s of stale) if (s.id) { const r = found.find(r => r.trackId === s.id); if (r) take(s, r) } }
+    for (const s of stale) if (!s.id) { const found = await ask('search?term=' + encodeURIComponent(s.q.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().slice(0, 120)) + '&media=music&entity=song&limit=5'); take(s, best(s.q, found.filter(r => r.kind === 'song' && apple(r.previewUrl)))); shown(); await new Promise(r => setTimeout(r, 2500)) }
+  } catch {} finally { asking = false; shown(); if (again) { again = false; lookUp() } }
+};
+const SILENCE = (() => {  // a tenth of a second of nothing, for the tap that starts the audio element
+  const n = 800, b = new Uint8Array(44 + n).fill(128), d = new DataView(b.buffer), put = (at, t) => [...t].forEach((c, i) => b[at + i] = c.charCodeAt(0));
+  put(0, 'RIFF'); d.setUint32(4, 36 + n, true); put(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); put(36, 'data'); d.setUint32(40, n, true);
+  return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...b));
+})();
+const prime = safe(() => { if (deck) return; deck = new Audio(); deck.preload = 'auto'; deck.src = SILENCE; deck.play()?.catch?.(() => {}) });
+let tag = null;
+const place = () => { const c = api.screen.getBoundingClientRect(), k = [c.left, c.bottom, c.width].join(); if (tag.key !== k) { tag.key = k; tag.style.left = c.left + 'px'; tag.style.width = c.width + 'px'; tag.style.top = c.bottom - tag.offsetHeight + 'px' } };
+const credit = r => {  // whose song it is and where it comes from, along the foot of the picture for a few seconds, and a way to its page
+  if (tag) { clearTimeout(tag.timer); tag.remove(); tag = null } if (!r) return;
+  tag = document.createElement(r.at ? 'a' : 'div'); if (r.at) { tag.href = r.at; tag.target = '_blank'; tag.rel = 'noopener' }
+  tag.id = 'cheercredit'; tag.textContent = '\u266a ' + r.n + ' \u00b7 ' + r.by + ' \u00b7 preview from Apple Music';
+  tag.style.cssText = 'position:fixed;z-index:9;box-sizing:border-box;padding:.3em .6em;background:rgba(0,0,0,.8);color:#fff;font:600 clamp(10px,2.6vw,15px)/1.25 system-ui,sans-serif;text-align:center;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+  document.body.append(tag); place(); tag.timer = setTimeout(() => credit(null), 7000);
+};
+const unsong = safe(a => { const s = a.song; a.song = null; if (!s) return; clearTimeout(s.timer); try { deck.pause() } catch {} credit(null) });
+const mum = (a, why) => {  // no song after all: the tune
+  if (a !== active || !a.song) return;
+  unsong(a); say('The song did not play (' + why + '), so this was the tune instead.'); if (a.tune) play(a.tune);
+};
+const sing = (a, r, of) => {
+  const s = a.song = {on: false, timer: setTimeout(() => mum(a, 'it had not started after ' + PATIENCE + ' seconds'), PATIENCE * 1e3)}, mine = f => safe(e => { if (a === active && a.song === s) f(e) });
+  deck.onplaying = mine(() => { if (s.on) return; s.on = true; clearTimeout(s.timer); say(''); credit(r); s.timer = setTimeout(() => finish(a), Math.min(clip(a.t), PREVIEW + 1) * 1e3) });
+  deck.onended = mine(() => finish(a));
+  deck.onerror = mine(() => { const b = book[key(of)]; if (b) b.t = 0; mum(a, 'its preview could not be loaded'); lookUp() });  // the address may have moved: ask again
+  deck.src = r.u; deck.play()?.catch?.(mine(() => mum(a, 'this browser would not start it')));
+};
 
 // ---- the tune: "T150 E5 G5/2 C6*2 R | C3*2 G3*2" (see tune in core/gfx.hpp), one oscillator for each voice
 const STEP = {C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2};
@@ -105,13 +163,13 @@ const youtube = () => loading = loading || new Promise((done, fail) => {
   s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { s.remove(); fail(new Error('YouTube could not be reached')) }; document.head.append(s);
 });
 const WHY = {2: 'the link is not right', 5: 'the player failed', 100: 'the video is gone or private', 101: 'its owner does not let other pages play it', 150: 'its owner does not let other pages play it', 153: 'YouTube wants the page on its real address'};
-const NOTE = {'-1': 'If the song does not start, tap the video', 5: 'If the song does not start, tap the video', 3: 'Loading the song', 2: 'Paused. Tap the video'};
+const NOTE = {'-1': 'If the song does not start, tap the video', 5: 'If the song does not start, tap the video', 3: 'Loading the song', 2: 'Paused. Tap the video', silent: 'Playing without sound. Tap the video'};
 const STATE = {'-1': 'waiting for a tap on the video', 5: 'waiting for a tap on the video', 3: 'still loading the song', 2: 'paused', 0: 'at the end of the video'};
 const caption = () => {  // "Try it" says on the video itself what it is waiting for; a playing video has nothing over it
   if (!tube) return; const a = active, t = a?.video && a.trial && tube.state !== 1 ? (tube.ready ? NOTE[tube.state] || NOTE[-1] : 'Loading YouTube') : '';
   if (tube.note.textContent !== t) { tube.note.textContent = t; tube.note.style.display = t ? 'block' : 'none' }
 };
-const REFUSED = 'this browser wants the first video started by hand: press Try it and tap the video once';
+const REFUSED = 'this browser starts a video with sound only after a tap on it';
 const layout = () => {
   const c = api.screen, r = c.getBoundingClientRect(), x = r.width / c.width, y = r.height / c.height, b = tube.box;  // one dot, across and down
   const at = [r.left + 20 * x, r.top + 100 * y, 200 * x, 112 * y].map(n => n.toFixed(2) + 'px'), key = at.join();
@@ -149,8 +207,11 @@ const slow = (a, refused) => {  // the video has not started
 const began = safe(e => {  // the player says what it is doing; it only matters to the celebration that is showing it
   if (tube) tube.state = e.data; caption();
   const a = active, v = a?.video; if (!v) return;
+  const silent = e.data === 1 && safe(() => !!tube.player.isMuted?.(), false)();
+  if (silent && !a.trial) { tube.refused = true; return giveUp(a, REFUSED) }  // a phone or tablet started it without sound: the tune is better than a silent video
+  if (silent) { tube.state = 'silent'; caption() }
   if (e.data === 1 && !v.on) {
-    v.on = true; tube.refused = false; clearTimeout(v.timer); say('');
+    v.on = true; tube.refused = silent; clearTimeout(v.timer); say('');
     if (v.asked) { M.cheer_(clip(a.t) + 2); clearTimeout(a.timer); a.timer = setTimeout(() => finish(a), (clip(a.t) + 5) * 1e3) }  // started late, by hand: the picture starts over with it
     v.timer = setTimeout(() => finish(a), clip(a.t) * 1e3);
   } else if (e.data === 0 && v.on) finish(a);  // a video shorter than its clip
@@ -188,25 +249,29 @@ let active = null, waiting = [], drawn = 0;
 const feed = a => { last = {t: a.t, k: a.k, who: a.who, line: a.line, v: a.v}; return api.give(CHEER, new TextEncoder().encode(JSON.stringify(last))) };
 const finish = safe(a => {
   if (!a || a !== active) return;
-  active = null; clearTimeout(a.timer); unvideo(a); hush(); M.cheer_(0);
+  active = null; clearTimeout(a.timer); unvideo(a); unsong(a); hush(); M.cheer_(0);
 });
 const awakeHours = () => new Date().getHours() >= 7;  // seven in the morning to midnight
 const start = safe(a => {
-  const loud = sound() && (a.trial || awakeHours()), wish = loud ? parse(link(a.t, a.k)) : null, held = wish && tube?.refused && !a.trial;
-  const want = held ? null : wish, secs = want ? clip(a.t) + 2 : PICTURE;  // held: this browser has refused to start a video by itself, so the tune at once
+  const loud = sound() && (a.trial || awakeHours()), c = loud ? choice(a.t, a.k) : null, held = c?.video && tube?.refused && !a.trial;
+  const want = held ? null : c?.video, song = c?.song && deck ? known(c.song) : null;  // held: this browser has refused to start a video by itself, so the tune at once
+  const secs = want ? clip(a.t) + 2 : song ? Math.min(clip(a.t), PREVIEW) + 2 : PICTURE;
   if (held) say('The video did not play (' + REFUSED + '), so this was the tune instead.');
+  else if (c?.song && !song) say(deck ? 'That song has not been found on Apple Music, so this was the tune instead.' : 'Tap Sound once more for the songs. This was the tune instead.');
   a.v = want ? 1 : 0; a.mute = !loud; M.tune_(); if (!feed(a)) return;
   active = a; tuneText = null; M.cheer_(secs);
   a.timer = setTimeout(() => finish(a), (secs + 3) * 1e3);  // the picture ends by itself; this is for a page too slow, or paused, to get there
   if (want) try { video(a, want) } catch { giveUp(a, 'the player failed') }
+  else if (song) try { sing(a, song, c.song) } catch { mum(a, 'the player failed') }
 });
 const frame = safe(() => {
   if (!M) return; drawn = Date.now();
   if (!active) { while (on && waiting.length && !active) { const a = waiting.shift(); if (apart(drawn, a.at) < STALE) start(a) } return }
   const a = active; if (!M.cheering_()) return finish(a);
-  if (!a.mute && !sound()) { a.mute = true; hush(); if (a.video) { unvideo(a); a.v = 0; feed(a) } }  // Sound was switched off half way
-  if (!a.tune && (a.tune = asked()) && !a.video && !a.mute) play(a.tune);
+  if (!a.mute && !sound()) { a.mute = true; hush(); unsong(a); if (a.video) { unvideo(a); a.v = 0; feed(a) } }  // Sound was switched off half way
+  if (!a.tune && (a.tune = asked()) && !a.video && !a.song && !a.mute) play(a.tune);
   if (a.video && tube) layout();
+  if (tag) place();
 });
 const push = a => {
   if (!on || !M) return; a.at = Date.now();
@@ -286,19 +351,28 @@ let say = () => {};
 const stop = () => { waiting = []; games = new Map(); finish(active) };
 const make = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e };
 const settings = box => {
-  const style = make('style', {textContent: '#cheervideo iframe{display:block;border:0}#cheers fieldset{border:2px solid var(--line);border-radius:12px;margin:10px 0 0;padding:4px 12px 12px}#cheers legend{font-weight:600;padding:0 6px}#cheers label{margin-top:8px;font-size:14px}#cheers input{display:block;width:100%;font:inherit;font-size:16px;font-weight:400;color:inherit;min-height:44px;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:6px 12px}#cheers input[type=number]{width:110px}#cheers input[aria-invalid=true]{border-color:var(--hot)}#cheers .row{align-items:end;margin-top:0}#cheers button:disabled{opacity:.5;cursor:default}'});
-  const sw = make('button', {textContent: 'Celebrate scores and wins'}), hint = make('p', {className: 'hint'}), news = make('p', {className: 'hint'}), tries = [], turn = {};
-  news.setAttribute('role', 'status'); say = t => { news.textContent = t };
-  hint.textContent = 'When the Bears score a touchdown, the Blackhawks a goal, or the Cubs or White Sox hit a home run, and when any of them or the Bulls win, the picture stops for a celebration. With Sound on, the team\'s song plays over it in a YouTube player from 7 AM to midnight. Paste a YouTube link for each; a start time in the link counts. With no link, or when a video will not start, a short tune plays instead. An iPhone or iPad wants the first video after the page loads started by hand: press Try it and tap the play button on the video once, and later songs should start by themselves.';
+  const style = make('style', {textContent: '#cheervideo iframe{display:block;border:0}#cheers fieldset{border:2px solid var(--line);border-radius:12px;margin:10px 0 0;padding:4px 12px 12px}#cheers legend{font-weight:600;padding:0 6px}#cheers label{margin-top:8px;font-size:14px}#cheers label small{display:block;margin:4px 2px 0}#cheercredit:hover{text-decoration:underline}#cheers input{display:block;width:100%;font:inherit;font-size:16px;font-weight:400;color:inherit;min-height:44px;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:6px 12px}#cheers input[type=number]{width:110px}#cheers input[aria-invalid=true]{border-color:var(--hot)}#cheers .row{align-items:end;margin-top:0}#cheers button:disabled{opacity:.5;cursor:default}'});
+  const sw = make('button', {textContent: 'Celebrate scores and wins'}), hint = make('p', {className: 'hint'}), news = make('p', {className: 'hint'}), tries = [], tells = [], turn = {};
+  news.setAttribute('role', 'status'); say = t => { news.textContent = t }; shown = safe(() => tells.forEach(f => f()));
+  hint.textContent = 'When the Bears score a touchdown, the Blackhawks a goal, or the Cubs or White Sox hit a home run, and when any of them or the Bulls win, the picture stops for a celebration. With Sound on, the team\'s song plays with it from 7 AM to midnight: a 30-second preview from Apple Music, with the artist\'s name. To change a song, type its title and artist. A YouTube link shows a video instead, which a phone or tablet will only play without sound. With an empty box, or when a song cannot play, a short tune plays.';
   const press = () => { sw.setAttribute('aria-pressed', on); tries.forEach(b => b.disabled = !on) };
   sw.onclick = safe(() => { on = !on; store('cheer', on ? '1' : '0'); press(); say(''); if (!on) stop() });
   const keep = (t, f, v) => { saved[t] = {...saved[t], [f]: v}; store('cheers', JSON.stringify(saved)) };
   const sets = TEAMS.map((T, t) => {
     const field = (label, f) => {
-      const i = make('input', {type: 'text', inputMode: 'url', autocomplete: 'off', spellcheck: false, placeholder: 'YouTube link', value: link(t, f === 'w' ? WIN : T.k)}); i.dataset.cheer = t + f;
-      i.oninput = safe(() => { keep(t, f, i.value.trim()); i.removeAttribute('aria-invalid') });
-      i.onchange = safe(() => { const bad = i.value.trim() && !parse(i.value); if (bad) i.setAttribute('aria-invalid', 'true'); say(bad ? 'That link for the ' + T.n + ' does not look like a YouTube video.' : '') });
-      return make('label', {}, label, i);
+      const k = f === 'w' ? WIN : T.k, w = wish(t, k), i = make('input', {type: 'text', autocomplete: 'off', spellcheck: false, placeholder: 'Song and artist, or a YouTube link', value: typeof w === 'object' ? (w.n ? w.n + ', ' + w.by : w.q) : w}), what = make('small', {className: 'hint'}); i.dataset.cheer = t + f; what.dataset.cheer = t + f + 'n';
+      const tell = () => {  // under the box: what will play
+        const c = choice(t, k), r = c?.song && known(c.song), none = c?.song && !r && book[key(c.song)]?.none; let kid = '';
+        if (!c) kid = 'A short 8-bit tune plays.';
+        else if (c.video) kid = 'A YouTube video. A phone or tablet starts it without sound, so there the tune plays instead.';
+        else if (r) { kid = make(r.at ? 'a' : 'span', {textContent: r.n + ', ' + r.by}); if (r.at) { kid.href = r.at; kid.target = '_blank'; kid.rel = 'noopener' } kid = ['Plays a 30-second preview from Apple Music: ', kid] }
+        else kid = none ? 'Not found on Apple Music, so the tune plays. Try other words.' : 'Looking it up on Apple Music.';
+        what.replaceChildren(...[].concat(kid)); if (none) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid');
+      };
+      tells.push(tell); tell();
+      i.oninput = safe(() => { keep(t, f, i.value.trim()); tell() });
+      i.onchange = safe(() => { say(''); tell(); lookUp() });
+      return make('label', {}, label, i, what);
     };
     const len = make('input', {type: 'number', min: 10, max: 60, step: 1, inputMode: 'numeric', value: clip(t)}); len.dataset.cheer = t + 'c';
     len.oninput = safe(() => { if (+len.value >= 10 && +len.value <= 60) keep(t, 'c', Math.round(+len.value)) }); len.onchange = safe(() => { if (len.value) keep(t, 'c', Math.min(60, Math.max(10, Math.round(+len.value) || 30))); len.value = clip(t) });
@@ -318,10 +392,12 @@ window.Cheers = {
     if (typeof a.M.cheer_ !== 'function' || typeof a.M.cheering_ !== 'function' || typeof a.M.tune_ !== 'function') return;
     api = a; on = store('cheer') !== '0';
     try { const s = JSON.parse(store('cheers') || '{}'); if (s && typeof s === 'object' && !Array.isArray(s)) saved = s } catch {}
+    try { const b = JSON.parse(store('cheersongs') || '{}'); if (b && typeof b === 'object' && !Array.isArray(b)) for (const k in b) if (b[k] && typeof b[k].t === 'number' && (b[k].none || apple(b[k].u))) book[k] = b[k] } catch {}
+    a.tap?.addEventListener('click', prime); setTimeout(safe(lookUp), 4000); setInterval(safe(lookUp), 36e5);
     safe(settings)(a.box); M = a.M; setInterval(tick, 5000);
   }),
   board, frame,
   link: safe(parse, null),  // what a typed link means, for the tests
-  state: () => ({on, active: !!active, waiting: waiting.length, last, video: !!active?.video, tune: tuneText}),
+  state: () => ({on, active: !!active, waiting: waiting.length, last, video: !!active?.video, song: active?.song ? (active.song.on ? 'on' : 'starting') : null, tune: tuneText}),
 };
 })();
