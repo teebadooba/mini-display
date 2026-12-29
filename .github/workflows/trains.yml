@@ -1,6 +1,6 @@
 # The live L map (l/) and the Oak Park slide need to know where the trains are, and the CTA's feed does not let a web page on another site read it.
 # This job reads it once a minute and leaves it on the branch "trains" (NN.json for each minute of the hour, and now.json), where the pages pick it up.
-# One run follows the trains for five and a half hours, then starts the next run itself. It only runs while the repository is public, when these minutes are free.
+# One run follows the trains for five and a half hours, then starts the next run itself (a run that waits in line behind another never started, so they overlap for a few seconds instead). It only runs while the repository is public, when these minutes are free.
 # To stop it: Actions, "Live trains", the "..." menu, Disable workflow. To start it again: enable it and press "Run workflow".
 name: Live trains
 on:
@@ -9,14 +9,14 @@ on:
       seconds:
         description: How long this run follows the trains before it starts the next one
         default: "19800"
+      after:
+        description: Leave empty. A run fills this in with its own number when it starts the next one
+        default: ""
   schedule:
-    - cron: "17 */3 * * *"   # a spare start, in case the chain of runs ever breaks; it waits its turn while a run is going
+    - cron: "17 */3 * * *"   # a spare start, in case the chain of runs ever breaks; it steps aside while a run is going
 permissions:
   contents: write
   actions: write
-concurrency:
-  group: trains
-  cancel-in-progress: false
 jobs:
   follow:
     if: github.repository_visibility == 'public'
@@ -24,7 +24,18 @@ jobs:
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
+      - name: Step aside if another run is already following the trains
+        id: turn
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AFTER: ${{ inputs.after || '0' }}
+        run: |
+          # older runs of this job that are still going, not counting the one that started this run (it is about to end)
+          AFTER=${AFTER//[^0-9]/}
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/trains.yml/runs?status=in_progress&per_page=30" --jq "[.workflow_runs[] | select(.id < ${{ github.run_id }} and .id != ${AFTER:-0})] | length" || echo 0)
+          echo "others=${n:-0}" >> "$GITHUB_OUTPUT"; echo "older runs still going: ${n:-0}"
       - name: Follow the trains
+        if: steps.turn.outputs.others == '0'
         run: |
           mkdir out && cd out && git init -q -b trains
           git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -35,6 +46,7 @@ jobs:
         env:
           SECONDS_TO_RUN: ${{ inputs.seconds || '19800' }}
       - name: Start the next run
+        if: steps.turn.outputs.others == '0'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/trains.yml/dispatches" -f ref=main
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/trains.yml/dispatches" -f ref=main -f "inputs[after]=${{ github.run_id }}"
