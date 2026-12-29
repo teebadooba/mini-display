@@ -1,0 +1,34 @@
+# The live L map (l/) and the Oak Park slide need to know where the trains are, and the CTA's feed does not let a web page on another site read it.
+# This job reads it once a minute and leaves it on the branch "trains" (NN.json for each minute of the hour, and now.json), where the pages pick it up.
+# One run follows the trains for five and a half hours, then starts the next run itself. It only runs while the repository is public, when these minutes are free.
+# To stop it: Actions, "Live trains", the "..." menu, Disable workflow. To start it again: enable it and press "Run workflow".
+name: Live trains
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */3 * * *"   # a spare start, in case the chain of runs ever breaks; it waits its turn while a run is going
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: trains
+  cancel-in-progress: false
+jobs:
+  follow:
+    if: github.repository_visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Follow the trains
+        run: |
+          mkdir out && cd out && git init -q -b trains
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          # keep the minutes already there; the first time there is nothing to keep
+          git fetch -q --depth 1 origin trains && git reset -q --hard FETCH_HEAD || git commit -q --allow-empty -m "Latest trains"
+          cd .. && python3 relay/trains.py loop out 19800
+      - name: Start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/trains.yml/dispatches" -f ref=main
