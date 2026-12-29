@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app">Mini display</string>
+  <string name="waiting">Waiting for the internet. Trying again shortly.</string>
+  <string name="saver_title">Use Mini display as the screensaver</string>
+  <string name="saver_text">If the screen that opens next lists Mini display, choose it there.\n\nMany Google TV sets hide other screensavers. If yours does, it takes one command from a computer. The steps are at\nteebadooba.github.io/mini-display/tv/setup.html</string>
+  <string name="saver_open">Open the TV\'s screensaver settings</string>
+  <string name="saver_none">This TV has no screensaver settings to open. Use the steps at teebadooba.github.io/mini-display/tv/setup.html</string>
+  <string name="close">Close</string>
+</resources>

@@ -10,6 +10,17 @@ a day and night world map, plus pixel art and self-playing games. Made to sit on
 3. In Settings, under Display & Brightness, set Auto-Lock to Never while it sits in the dock.
 4. Tap the left or right half of the picture to change mode. Tap Close for the controls, including Sound.
 
+## Put it on a TV
+
+`tv/` is the same display made for a TV: it opens straight to the picture, fills a 16:9 screen, answers a remote
+(Left and Right change the mode, OK opens a menu, Back closes it) and has a menu big enough to read from the couch.
+Open `https://<you>.github.io/mini-display/tv` in the TV's browser, or install the small Google TV app, which adds a
+home screen tile and can be set as the TV's screensaver. The steps are on the page `tv/setup.html`.
+
+The TV page shows the ordinary page in a frame and presses its buttons, so it carries no copy of the display's logic.
+The app's source is in `android/` (three short Java files); `android/build.sh` builds `tv/mini-display.apk` with plain
+tools. Sign every build with the same key, or the TV will refuse the update.
+
 ## How it gets its data
 
 The page reads the feeds itself, from the device it runs on, so nothing needs to stay running elsewhere:
@@ -29,3 +40,4 @@ To follow other channels, edit `relay/extra.json`.
   It is a built file: change the source and rebuild rather than editing it.
 - `relay/snap.py` and `relay/urls.json` are what the job runs.
 - `manifest.webmanifest` and the icons make Add to Home Screen behave like an app.
+- `tv/` is the TV page, its setup steps and the built Google TV app. `android/` is that app's source.

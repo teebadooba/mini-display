@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Put the mini display on a TV</title>
+<link rel="icon" href="../icon-512.png">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#1c102f;color:#fff3d6;font:17px/1.55 system-ui,Roboto,"Segoe UI",sans-serif}
+main{max-width:720px;margin:auto;padding:28px 20px 64px}
+h1{font-size:32px;line-height:1.1;margin:0 0 8px}h2{font-size:22px;margin:36px 0 4px;color:#ff6f7d}
+p{margin:8px 0}ol{padding-left:24px;margin:8px 0}li{margin:8px 0}a{color:#ffcb3d}
+code,pre{font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#0e0719;border-radius:8px}
+code{padding:2px 6px;overflow-wrap:anywhere}pre{padding:12px 14px;overflow-x:auto;margin:8px 0}pre code{padding:0;background:none}
+.note{background:#3c2760;border-radius:12px;padding:12px 16px;margin:16px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0}td{padding:6px 10px 6px 0;vertical-align:top;border-bottom:1px solid #fff3d622}td:first-child{white-space:nowrap;font-weight:600}
+</style></head><body><main>
+<h1>Put the mini display on a TV</h1>
+<p>Three ways, from quickest to most built in. Each one shows the same picture, filled edge to edge, and each keeps itself up to date.</p>
+
+<h2>1. In the TV's browser</h2>
+<ol>
+<li>Open the TV's web browser. On a TCL Google TV it is called BrowseHere. If the TV has none, search its app store for a browser.</li>
+<li>Go to <code>teebadooba.github.io/mini-display/tv</code> and save it as a bookmark.</li>
+<li>Press OK once and choose Full screen.</li>
+</ol>
+<p>This works on Google TV, Fire TV, and Samsung and LG sets from about 2022 on. Roku and Apple TV have no browser, so on those mirror the page from a phone or laptop instead.</p>
+<p>The page asks the TV to stay awake, but a TV is free to ignore a web page, so its own screensaver may still cut in after a while. The app below does not have that problem.</p>
+
+<h2>2. As an app on Google TV or Android TV</h2>
+<p>This puts a Mini display tile on the TV's home screen. It opens straight to the picture and keeps the TV awake while it shows.</p>
+<ol>
+<li>On the TV, install <b>Downloader</b> (by AFTVnews) from the Play Store.</li>
+<li>Open Downloader and enter <code>teebadooba.github.io/mini-display/tv/mini-display.apk</code></li>
+<li>The first time, the TV says it may not install apps from this source. Choose Settings and switch Downloader on, then go back and choose Install. If the TV offers no such switch, turn on developer options first: Settings, System, About, then press OK on "Android TV OS build" seven times.</li>
+<li>Open Mini display from the Apps row. Hold OK on its tile to move it to the front.</li>
+</ol>
+<p>The app is a thin frame around the page above, about 40 KB. It can reach the internet and nothing else, it will not open any site but this one, and it never needs updating by hand because the page inside updates itself. With a computer you can skip Downloader: <code>adb install mini-display.apk</code>.</p>
+
+<h2>3. As the TV's screensaver</h2>
+<p>With the app installed, the TV can start the display by itself whenever it sits idle. Any key on the remote ends it.</p>
+<ol>
+<li>In the app press OK and choose "Use this as the TV screensaver". If the TV's settings list Mini display, pick it and you are done.</li>
+<li>Most Google TV sets only list Google's own. Then it takes a computer, once. On the TV turn on developer options (step 3 above), then in Settings, System, Developer options switch on USB debugging. Note the TV's IP address under Settings, Network.</li>
+<li>On the computer, install <a href="https://developer.android.com/tools/releases/platform-tools">Android platform-tools</a> and run these, with the TV's address in place of <code>TV-IP</code>. The TV asks once whether to allow the computer.</li>
+</ol>
+<pre><code>adb connect TV-IP:5555
+adb shell settings put secure screensaver_components io.github.teebadooba.minidisplay/.Saver
+adb shell cmd appops set io.github.teebadooba.minidisplay AUTO_START allow</code></pre>
+<p>The last line is for TCL sets, which otherwise stop an app they did not ship from starting as the screensaver. On a set still on Android 12 or 13 the word is <code>APP_AUTO_START</code>; it does no harm to run both. If <code>adb connect</code> is refused, use Developer options, Wireless debugging, Pair device with pairing code, then <code>adb pair</code> and <code>adb connect</code> with the addresses that screen shows.</p>
+<p>How long the TV waits before it starts is the TV's own setting, under Settings, System, Ambient mode. To go back to Google's screensaver:</p>
+<pre><code>adb shell settings put secure screensaver_components com.google.android.apps.tv.dreamx/.service.Backdrop</code></pre>
+<div class="note">Steps 2 and 3 follow what other screensaver apps document for Google TV, including TCL sets on Android 14. The app itself has been built and checked on a computer, not yet run on a TV.</div>
+
+<h2>The remote</h2>
+<table>
+<tr><td>Left, Right</td><td>The previous or next mode. It stays for three minutes, then the loop carries on.</td></tr>
+<tr><td>OK</td><td>Options: pick a mode from pictures, shuffle, the look, the side panel and what it shows, modes to leave out, sound and the hourly news bulletin.</td></tr>
+<tr><td>Play/Pause</td><td>Hold the mode that is showing, or let the loop run again.</td></tr>
+<tr><td>Back</td><td>Close the options. In the app, with nothing open, leave.</td></tr>
+</table>
+<p>Choices made on the TV are remembered on the TV. From 11 PM to 6 AM the picture dims.</p>
+</main></body></html>
