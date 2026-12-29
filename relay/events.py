@@ -33,22 +33,27 @@ def tidy(events, now, n):
         if len(out) == n: break
     return out
 
-def tribe(body, clean, kind, once=False):
-    """Any calendar kept with WordPress's The Events Calendar. once: one entry a title, for a listing that repeats a festival every day."""
+def tribe(body, clean, kind, once=False, now=0):
+    """Any calendar kept with WordPress's The Events Calendar. once: one entry a title, for a listing that repeats a festival every day.
+    now: when given, what is already over is passed by first, and something that runs for days and has begun counts as on all day today."""
     out, seen = [], set()
     for e in json.loads(body).get("events", []):
         try: s, f = stamp(e["start_date"]), stamp(e["end_date"])
         except Exception: continue
         v = e.get("venue") if isinstance(e.get("venue"), dict) else {}
         place = clean(re.sub(r"\s+\d{2,5}\s+[NSEW]\.?\s.*", "", html.unescape(v.get("venue") or "")), 29)   # some venues have their street address tacked on
-        t = clean(e.get("title") or "", 61)
+        t = clean(e.get("title") or "", 61); a = int(bool(e.get("all_day")))
+        if now and f - s > 86400 and s < now < f:   # days long and under way
+            today = datetime.datetime.fromtimestamp(now, TZ).date()
+            s, a = int(datetime.datetime(today.year, today.month, today.day, tzinfo=TZ).timestamp()), 1
+        if now and s + (86400 if a else max((f - s) // 60, 60) * 60) < now: continue   # over: tomorrow's showing of the same thing may follow
         if once and t in seen: continue
         seen.add(t)
-        out.append({"t": t, "p": place or clean(v.get("city") or "", 29), "s": s, "m": max(0, min(1440, (f - s) // 60)), "a": int(bool(e.get("all_day"))), "k": kind})
+        out.append({"t": t, "p": place or clean(v.get("city") or "", 29), "s": s, "m": max(0, min(1440, (f - s) // 60)), "a": a, "k": kind})
     return out
 
 def forest(body, clean, now, n=12):
-    return tidy(tribe(body, clean, "F"), now, n)
+    return tidy(tribe(body, clean, "F", now=now), now, n)
 
 def parks(page, clean):
     """The park district's special events, from the cards on its page."""
@@ -59,8 +64,12 @@ def parks(page, clean):
         d = re.search(r"([A-Z][a-z]+) (\d{1,2}),? (\d{4})", m[0]) if m else None
         if not t or not d or d.group(1)[:3] not in MONTHS: continue   # "Stay tuned for dates!"
         day = "%s-%02d-%02d" % (d.group(3), MONTHS[d.group(1)[:3]], int(d.group(2)))
-        h = re.findall(r"(\d{1,2}):(\d\d)\s*([ap])m", m[1], re.I) if len(m) > 1 else []
+        h = re.findall(r"(\d{1,2}):(\d\d)\s*(?:([ap])\.?m)?", m[1], re.I) if len(m) > 1 else []
         clock = lambda x: (int(x[0]) % 12 + (12 if x[2].lower() == "p" else 0)) * 60 + int(x[1])
+        if len(h) > 1 and not h[0][2] and h[1][2]:   # "6:00 - 8:00 pm": the first time takes the second's half of the day, unless that puts it later
+            h[0] = (h[0][0], h[0][1], h[1][2])
+            if clock(h[0]) > clock(h[1]): h[0] = (h[0][0], h[0][1], "a")
+        h = [x for x in h if x[2]]
         if h: s, mins, allday = stamp("%s %02d:%02d:00" % (day, clock(h[0]) // 60, clock(h[0]) % 60)), (max(0, clock(h[1]) - clock(h[0])) if len(h) > 1 else 0), 0
         else: s, mins, allday = stamp(day + " 00:00:00"), 0, 1
         place = m[2] if len(m) > 2 and not re.search(r"\d:\d\d|stay tuned", m[2], re.I) else "Park District"
@@ -161,7 +170,7 @@ def crossings(blob, now, route="BNSF", at=(("BERWYN", 0.0), ("HARLEM", 0.13))):
     spots = [far[s] + off for s, off in at]
     cal, dates = rows(z, "calendar.txt"), rows(z, "calendar_dates.txt")
     today = datetime.datetime.fromtimestamp(now, TZ).date()
-    midnight = int(datetime.datetime(today.year, today.month, today.day, tzinfo=TZ).timestamp())
+    midnight = int(datetime.datetime(today.year, today.month, today.day, 12, tzinfo=TZ).timestamp()) - 43200   # timetable times count from twelve hours before noon, which matters on the two days the clocks change
     out = []
     for shift in (-1, 0, 1):
         on = running(cal, dates, today + datetime.timedelta(days=shift))

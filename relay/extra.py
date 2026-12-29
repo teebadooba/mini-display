@@ -15,7 +15,7 @@ the state of the L lines, boiled down to one small JSON object the screen reads 
 Sources and the channels to follow are in extra.json beside this file. Uses only Python's standard library and curl.
     extra.py --sample DIR   writes core/sample_extra.cpp to standard output from saved answers in DIR (for the built-in copy)
 """
-import calendar, html, json, os, re, subprocess, sys, time, unicodedata
+import calendar, datetime, email.utils, html, json, os, re, subprocess, sys, time, unicodedata
 
 SWAP = {"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2026": "...", "\u00a0": " "}
 
@@ -111,7 +111,9 @@ def cast(xml, want):
     if not it: return None
     u, d = re.search(r'<enclosure[^>]*url="([^"]+)"', it.group(1)), re.search(r"<pubDate>(.*?)</pubDate>", it.group(1))
     if not u or not html.unescape(u.group(1)).startswith("https://"): return None
-    try: at = calendar.timegm(time.strptime(d.group(1).strip()[:25], "%a, %d %b %Y %H:%M:%S"))
+    try:
+        when = email.utils.parsedate_to_datetime(d.group(1).strip())   # honours the zone the feed writes
+        at = int((when if when.tzinfo else when.replace(tzinfo=datetime.timezone.utc)).timestamp())
     except Exception: at = 0
     return {"u": html.unescape(u.group(1)), "at": at}
 
@@ -152,19 +154,28 @@ def gauge(body):
     try: return float(json.loads(body)["data"][-1]["v"])
     except Exception: return None
 
-def lake(cfg):
-    out = {}
+def lake(cfg, old=None):
+    """old: the last result. A piece that cannot be read keeps its last reading for about three hours."""
+    out, old, kept = {}, old or {}, []
+    def keep(keys):
+        if old.get("c", 0) < 7:
+            for k in keys:
+                if k in old: out[k] = old[k]; kept.append(k)
     try:
         ids = json.loads(get(cfg["nearshore"]))["@graph"]
         out["days"] = nearshore(json.loads(get("https://api.weather.gov/products/" + ids[0]["id"]))["productText"])
-    except Exception as e: print("extra: lake forecast failed (%s)" % e)
-    try: out.update(harbor(get(cfg["harbor"])))
-    except Exception as e: print("extra: harbor failed (%s)" % e)
+    except Exception as e: print("extra: lake forecast failed (%s)" % e); keep(["days"])
+    try:
+        h = harbor(get(cfg["harbor"]))
+        if not h: raise ValueError("empty")
+        out.update(h)
+    except Exception as e: print("extra: harbor failed (%s)" % e); keep(["a", "ws", "wg", "wd"])
     try: out["al"] = clean(json.loads(get(cfg["alerts"]))["features"][0]["properties"]["event"], 27)
     except Exception: pass
     for key, name in (("w", "waterTemp"), ("lv", "waterLevel")):
         v = gauge(get(cfg[name], 1) or b"") if cfg.get(name) else None
         if v is not None and -40 < v < 2000: out[key] = round(v, 1 if key == "w" else 2)
+    if kept: out["c"] = old.get("c", 0) + 1   # how many readings in a row have leaned on the last one
     return out if out.get("days") or "ws" in out else {}
 
 NAMES = {"Red": "RED", "Blue": "BLUE", "Brn": "BROWN", "G": "GREEN", "Org": "ORANGE", "Pink": "PINK", "P": "PURPLE", "Y": "YELLOW"}
@@ -205,7 +216,7 @@ def build(cfg, prev=None):
             return {"world": h, "wby": by}
         part(["world", "wby"], w, "wat", 1500)
     if cfg.get("planet"): part(["planet"], lambda: {"planet": mix(cfg["planet"], 8)}, "pat", 3000)
-    if cfg.get("lake"): part(["lake"], lambda: {"lake": lake(cfg["lake"])}, "kat", 1500)
+    if cfg.get("lake"): part(["lake"], lambda: {"lake": lake(cfg["lake"], prev.get("lake"))}, "kat", 1500)
     if cfg.get("events"):
         import events
         def ev():
@@ -217,12 +228,12 @@ def build(cfg, prev=None):
                     print("extra: events %s failed (%s)" % (key, e))
                     if key in old: got[key] = old[key]
             txt = lambda k: get(src[k]).decode("utf-8", "replace")
-            def soft(fn):   # a second source that fails leaves the tab with its first
+            def soft(fn, tab, kind):   # a second source that fails keeps what it gave last time
                 try: return fn()
-                except Exception as e: print("extra: an events source failed (%s)" % e); return []
+                except Exception as e: print("extra: an events source failed (%s)" % e); return [e for e in old.get(tab, []) if e.get("k") == kind]
             one("op", lambda: events.oakpark(events.library(get(src["library"]), clean, now), events.village(txt("village"), clean), clean, now,
-                                             park=soft(lambda: events.parks(txt("parks"), clean)) if "parks" in src else ()))
-            one("cc", lambda: events.around(soft(lambda: events.county(txt("county"), clean, now)), events.tribe(get(src["chicago"]), clean, "T", once=True) if "chicago" in src else [], now))
+                                             park=soft(lambda: events.parks(txt("parks"), clean), "op", "P") if "parks" in src else ()))
+            one("cc", lambda: events.around(soft(lambda: events.county(txt("county"), clean, now), "cc", "C"), events.tribe(get(src["chicago"]), clean, "T", once=True, now=now) if "chicago" in src else [], now))
             one("fp", lambda: events.forest(get(src["forest"]), clean, now))
             return {"ev": got}
         part(["ev"], ev, "eat", 1500)
@@ -235,7 +246,7 @@ def build(cfg, prev=None):
         part(["cine"], lambda: {"cine": cinema.lake(get, cfg["cinema"], clean, now)}, "nat", 1500 if prev.get("cine", {}).get("day", 0) > now - 86400 else 0)
     if cfg.get("sun"):
         import sky
-        part(["sun"], lambda: {"sun": sky.build(get, cfg["sun"], now)}, "uat", 840)
+        part(["sun"], lambda: {"sun": sky.build(get, cfg["sun"], now, prev.get("sun"))}, "uat", 840)
     if cfg.get("cast"):
         def c():
             got = {}

@@ -57,19 +57,26 @@ def flare(body):
     d = json.loads(body); d = d[-1] if isinstance(d, list) and d else {}
     c = str(d.get("current_class") or ""); return c if re.fullmatch(r"[ABCMX]\d{1,2}(\.\d)?", c) else ""
 
-def build(get, src, now):
-    """src: the address of each file. A file that cannot be read leaves its numbers out; nothing at all raises."""
-    out = {}
-    def add(fn):
+def build(get, src, now, old=None):
+    """src: the address of each file. A file that cannot be read keeps its numbers from the last result (old) for about three hours, then they
+    are left out; nothing at all raises."""
+    out, old, kept = {}, old or {}, []
+    def add(fn, keys):
         try: out.update(fn())
-        except Exception as e: print("sky: a space weather file failed (%s)" % e)
+        except Exception as e:
+            print("sky: a space weather file failed (%s)" % e)
+            if old.get("c", 0) < 12:
+                for k in keys:
+                    if k in old: out[k] = old[k]; kept.append(k)
     txt = lambda k: get(src[k]).decode("utf-8", "replace")
-    add(lambda: scales(get(src["scales"])))
-    add(lambda: kp(get(src["kp"]), now))
-    add(lambda: {"w": one(get(src["wind"]), "proton_speed", 0, 3000)})
-    add(lambda: {"bz": one(get(src["mag"]), "bz_gsm", -99, 99)})
-    add(lambda: daily(txt("daily")))
-    add(lambda: {"sp": regions(get(src["regions"]))})
-    add(lambda: {"x": flare(get(src["flare"]))})
+    add(lambda: scales(get(src["scales"])), ["r", "s", "g", "fm", "fx", "pp", "gd"])
+    add(lambda: kp(get(src["kp"]), now), ["kp", "kf", "kd"])
+    add(lambda: {"w": one(get(src["wind"]), "proton_speed", 0, 3000)}, ["w"])
+    add(lambda: {"bz": one(get(src["mag"]), "bz_gsm", -99, 99)}, ["bz"])
+    add(lambda: daily(txt("daily")), ["f", "n"])
+    add(lambda: {"sp": regions(get(src["regions"]))}, ["sp"])
+    add(lambda: {"x": flare(get(src["flare"]))}, ["x"])
+    if not out.get("w"): out.pop("w", None)   # a speed of nothing is a file that could not be understood
     if "kp" not in out and "w" not in out: raise ValueError("no space weather")
+    if kept: out["c"] = old.get("c", 0) + 1   # how many readings in a row have leaned on the last one
     out["at"] = now; return out
