@@ -16,7 +16,7 @@ p{margin:8px 0 0;max-width:62ch}a{color:inherit}
 .top{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,3.5vw,52px);align-items:center}
 .unit{justify-self:center;width:min(100%,540px)}.unit.real{width:calc(272px * 1.17)}
 .shell{background:linear-gradient(160deg,#fffdf6,#d9d0bd);border-radius:8.5%;padding:7.3%;box-shadow:inset 0 -6px 0 #b9ae97,inset 0 3px 0 #fff,0 16px 0 -4px #0003}
-.glass{display:block;background:#08080c;border-radius:3%;padding:1.2%;box-shadow:inset 0 0 0 2px #2b2833,0 0 0 3px #a99e88}
+.glass{display:block;position:relative;background:#08080c;border-radius:3%;padding:1.2%;box-shadow:inset 0 0 0 2px #2b2833,0 0 0 3px #a99e88}
 canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated}#screen{border-radius:1.5%;touch-action:manipulation;cursor:pointer}
 .foot{width:46%;height:22px;margin:-2px auto 0;background:#c9bfa9;border-radius:0 0 14px 14px;box-shadow:inset 0 7px 0 #a99e88}
 button,select{font:inherit;color:inherit;min-height:44px;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:6px 14px;cursor:pointer}
@@ -36,6 +36,9 @@ ol{margin:10px 0 0;padding-left:22px;max-width:62ch}li{margin-top:6px}
 body.fill{overflow:hidden}body.fill #screen{position:fixed;inset:0;margin:auto;width:min(100vw,100dvh);height:min(100vw,100dvh);z-index:9;border-radius:0}body.fill::before{content:"";position:fixed;inset:0;background:#000;z-index:8}
 body.fill .age{position:fixed;left:10px;bottom:8px;margin:0;z-index:10;color:#8a8a94;font-size:12px;text-align:left;max-width:calc((100vw - min(100vw,100dvh))/2 - 20px);min-width:150px;text-shadow:0 0 4px #000}body.fill .age.old{color:#ffb454}
 .hint{margin:6px 0 0;font-size:14px;color:var(--soft,inherit);opacity:.8;max-width:60ch}body.fill.wide .age:not(.old){display:none}body.fill.wide .age{max-width:60vw;background:#000a;padding:2px 6px;border-radius:4px}
+#veil{position:absolute;pointer-events:none;display:none;border-radius:1.5%}body.fill #veil{position:fixed;z-index:9;border-radius:0}
+#veil.led{display:block;background:radial-gradient(circle at center,transparent 0 50%,#000 64%) 0 0/var(--d) var(--d)}
+#veil.crt{display:block;background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--d)*.62),#0007 calc(var(--d)*.62) var(--d));box-shadow:inset 0 0 calc(var(--d)*14) #000b}
 #out{display:none;position:fixed;right:12px;top:12px;z-index:10;background:#222c;color:#fff;border-color:#fff5}body.fill #out{display:block}body.fill.idle #out{opacity:0}
 @media(max-width:640px){.top,.two{grid-template-columns:minmax(0,1fr)}.unit{width:min(100%,420px)}.modes button{font-size:13px}
 body:not(.fill) .unit:not(.real){position:sticky;top:0;z-index:5;width:auto;justify-self:stretch;margin:0 calc(-1*max(5vw,16px));padding:8px 0 6px;background:var(--bg);box-shadow:0 6px 10px -8px #0006}
@@ -43,10 +46,11 @@ body:not(.fill) .unit:not(.real) .shell{width:min(62vw,44dvh,300px);margin:auto;
 </style></head><body>
 <claude-header></claude-header>
 <section class="band"><div class="in top">
-<div class="unit" id="unit"><div class="shell"><div class="glass"><canvas id="screen" width="240" height="240" role="img" aria-label="The mini display, running the chosen mode"></canvas></div></div><div class="foot"></div><p class="age" id="age" role="status"></p></div>
+<div class="unit" id="unit"><div class="shell"><div class="glass"><canvas id="screen" width="240" height="240" role="img" aria-label="The mini display, running the chosen mode"></canvas><div id="veil"></div></div></div><div class="foot"></div><p class="age" id="age" role="status"></p></div>
 <div><h1>The world on a tiny screen</h1>
 <h3>Info</h3><div class="modes" id="info"></div><h3>Art and games</h3><div class="modes" id="art"></div>
 <h3>Seasonal</h3><div class="modes" id="season"></div><div class="row" style="margin-top:8px"><button id="seas">Seasonal</button></div>
+<h3>Look</h3><div class="row" style="margin-top:0"><select id="look" aria-label="Look of the screen"><option value="pixel">Pixel (the usual)</option><option value="led">LED wall</option><option value="crt">Old TV</option><option value="gb">Pocket game green</option><option value="amber">Amber terminal</option><option value="paper">Paper and ink</option><option value="red">Night red</option></select></div><p class="hint">The same modes through a different screen. Try them filled.</p>
 <h3>Wide set</h3><div class="row" style="margin-top:0"><button id="wide" aria-pressed="false">Widen every mode with a side panel</button></div><p class="hint" id="widenote">For an iPad or any screen wider than it is tall. The mode keeps its place on the left, and a panel on the right carries the time, the weather, your team and a headline, and where the screen has rows to spare a ticker of scores and headlines runs along the bottom.</p>
 <div class="row"><button id="prev">Previous</button><button id="next">Next</button><button id="play" aria-pressed="false">Pause</button><button id="auto" aria-pressed="true">Loop the modes</button><button id="arts" aria-pressed="true">Include art and games</button></div>
 <label for="time">Time of day: <span id="tlab"></span></label><input type="range" id="time" min="0" max="1439" step="1">
@@ -75,15 +79,26 @@ body:not(.fill) .unit:not(.real) .shell{width:min(62vw,44dvh,300px);margin:auto;
 </dl></div>
 </div></section>
 <button id="out">Close</button>
-<script src="modes.js?v=8"></script>
+<script src="modes.js?v=9"></script>
 <script>{
 const $=i=>document.getElementById(i),N=240,cv=$('screen'),g=cv.getContext('2d'),img=g.createImageData(N,N),px=new Uint32Array(img.data.buffer);
 const lut=new Uint32Array(65536);for(let i=0;i<65536;i++){const r=(i>>11)*255/31|0,G=(i>>5&63)*255/63|0,b=(i&31)*255/31|0;lut[i]=0xff000000|b<<16|G<<8|r}
-const BUILD=8;let M,cur=0,hr=-1,run=true,live=true,auto=true,arts=true,art=0,hold=0,since=0,last=0,mins=0,wide=false,ww=0,wh=240,seas='in',turn=0;const tiles=[],btn=[],kinds=[];
+const BUILD=9;let M,cur=0,hr=-1,run=true,live=true,auto=true,arts=true,art=0,hold=0,since=0,last=0,mins=0,wide=false,ww=0,wh=240,seas='in',turn=0;const tiles=[],btn=[],kinds=[];
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 const paint=(c,p)=>{const s=new Uint16Array(M.memory.buffer,p,N*N);for(let i=0;i<N*N;i++)px[i]=lut[s[i]];c.putImageData(img,0,0)};
 // the main screen: square, or wider when the wide set is on (the chosen tile shows the square part of the same picture)
-let big=img,bpx=px;const show=dt=>{const w=ww||N,h=ww?wh:N;if(big.width!==w||big.height!==h){big=w===N?img:g.createImageData(w,h);bpx=w===N?px:new Uint32Array(big.data.buffer)}const s=new Uint16Array(M.memory.buffer,M.tick(dt),w*h);for(let i=0;i<w*h;i++)bpx[i]=lut[s[i]];g.putImageData(big,0,0);tiles[cur]?.putImageData(big,0,0)};
+// looks: the same picture through another kind of screen. A look can swap the colours (two tables that alternate dot by dot give in-between shades),
+// lay a pattern over the dots, or both.
+const ramp=(stops,soft)=>(r,g,b,bias)=>{const l=Math.min(1,Math.max(0,(r*.3+g*.59+b*.11)/255+bias)),n=stops.length-1;if(!soft)return stops[Math.round(l*n)];const i=Math.min(n-1,l*n|0),k=l*n-i,A=stops[i],B=stops[i+1];return [A[0]+(B[0]-A[0])*k,A[1]+(B[1]-A[1])*k,A[2]+(B[2]-A[2])*k]};
+const LOOKS={pixel:{},led:{veil:'led',filter:'brightness(1.5) saturate(1.2)',f:(r,g,b)=>[Math.min(255,r*1.15+8),Math.min(255,g*1.15+8),Math.min(255,b*1.15+8)]},crt:{veil:'crt',filter:'saturate(1.25) contrast(1.08) brightness(1.15)'},
+ gb:{f:ramp([[15,56,15],[48,98,48],[139,172,15],[155,188,15]]),dither:.12},amber:{veil:'crt',f:ramp([[10,4,0],[255,176,0],[255,226,150]],true)},
+ paper:{f:ramp([[35,35,31],[107,106,96],[181,179,164],[233,230,216]]),dither:.12},red:{f:ramp([[0,0,0],[190,18,10],[255,70,40]],true)}};
+let look=LOOKS.pixel;const table=(f,bias)=>{const t=new Uint32Array(65536);for(let i=0;i<65536;i++){const c=f((i>>11)*255/31,(i>>5&63)*255/63,(i&31)*255/31,bias);t[i]=0xff000000|(c[2]&255)<<16|(c[1]&255)<<8|(c[0]&255)}return t};
+const place=()=>{const v=$('veil'),f=document.body.classList.contains('fill'),r=cv.getBoundingClientRect();v.style.left=(f?r.left:cv.offsetLeft)+'px';v.style.top=(f?r.top:cv.offsetTop)+'px';v.style.width=r.width+'px';v.style.height=r.height+'px';v.style.setProperty('--d',r.width/cv.width+'px')};
+const wear=name=>{look=LOOKS[name]||LOOKS.pixel;if(look.f&&!look.a){look.a=table(look.f,look.dither?-look.dither:0);look.b=look.dither?table(look.f,look.dither):null}$('veil').className=look.veil||'';place();dim();if(!run&&M)show(1/30)};
+// the main screen: square, or wider when the wide set is on (the chosen tile shows the square part of the same picture)
+let big=img,bpx=px;const show=dt=>{const w=ww||N,h=ww?wh:N;if(big.width!==w||big.height!==h){big=w===N?img:g.createImageData(w,h);bpx=w===N?px:new Uint32Array(big.data.buffer)}const s=new Uint16Array(M.memory.buffer,M.tick(dt),w*h),A=look.a||lut,B=look.b;
+ if(B)for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)bpx[i]=((x+y)&1?B:A)[s[i]];else for(let i=0;i<w*h;i++)bpx[i]=A[s[i]];g.putImageData(big,0,0);tiles[cur]?.putImageData(big,0,0)};
 const word=(p,n=40)=>{const u=new Uint8Array(M.memory.buffer,p,Math.min(n,M.memory.buffer.byteLength-p)),e=u.indexOf(0);return new TextDecoder().decode(u.slice(0,e<0?u.length:e))};
 const clock=()=>{const d=new Date();if(live)mins=d.getHours()*60+d.getMinutes();M.clock_(mins/60|0,mins%60,d.getSeconds(),d.getDay(),d.getMonth()+1,d.getDate());M.when(Date.now()/1e3|0,-d.getTimezoneOffset());if(hr!==(mins/60|0)){hr=mins/60|0;if(wxSet||!seen.hourly)M.sky_(+$('wx').value)}$('time').value=mins;$('tlab').textContent=new Date(2026,0,1,mins/60|0,mins%60).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
 const go=i=>{cur=(i+M.count())%M.count();M.pick(cur);since=0;store('mode2',cur);btn.forEach((b,k)=>b.setAttribute('aria-pressed',k===cur));if(!run){for(let k=0;k<60;k++)M.tick(1/30);show(1/30)}};
@@ -137,8 +152,8 @@ const listen=()=>{const now={mine:M.mine_(),wet:M.wet_(),top:word(M.news_(0),100
 const fit=()=>{const f=document.body.classList.contains('fill'),d=devicePixelRatio||1;let w=0,h=N,s=Math.max(1,Math.floor(Math.min(innerWidth,innerHeight)*d/N))/d;
  if(wide&&f){const s2=Math.max(1,Math.floor(innerHeight*d/N))/d,c=Math.floor(innerWidth/s2);if(c>=336){s=s2;w=Math.min(400,c&~1);h=Math.floor(innerHeight/s)}}else if(wide){w=344;h=256}
  if(M&&(w!==ww||(w&&h!==wh))){ww=M.wide_?.(w,h)||0;wh=ww?M.tall_():N;cv.width=ww||N;cv.height=wh;if(!run)show(1/30)}
- cv.style.aspectRatio=(ww||N)+'/'+wh;cv.style.width=f?(ww||N)*s+'px':'';cv.style.height=f?wh*s+'px':'';document.body.classList.toggle('wide',!!ww)};
-const dim=()=>{const h=new Date().getHours();cv.style.filter=document.body.classList.contains('fill')&&(h>=23||h<6)?'brightness(.4)':''};
+ cv.style.aspectRatio=(ww||N)+'/'+wh;cv.style.width=f?(ww||N)*s+'px':'';cv.style.height=f?wh*s+'px':'';document.body.classList.toggle('wide',!!ww);place()};
+const dim=()=>{const h=new Date().getHours();cv.style.filter=[look.filter||'',document.body.classList.contains('fill')&&(h>=23||h<6)?'brightness(.4)':''].join(' ').trim()};
 const awake=()=>{if(document.body.classList.contains('fill')&&document.visibilityState==='visible')navigator.wakeLock?.request('screen').catch(()=>{})};
 // The loop shows each info mode for 20 seconds, then, if art and games are included, one of them for 45 seconds, a different one each round.
 // Choosing a mode by hand holds it for three minutes, then the loop carries on.
@@ -157,7 +172,7 @@ let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idl
  const {instance}=await WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:new Proxy({},{get:()=>()=>0})});
  M=instance.exports;M._initialize?.();M.start(Date.now()&0x7fffffff);$('wx').value=M.wxnow();clock();
  for(let i=0;i<M.count();i++){const b=document.createElement('button'),c=document.createElement('canvas'),s=document.createElement('span');c.width=c.height=N;s.textContent=word(M.title(i));b.append(c,s);b.onclick=()=>pick(i);btn[i]=b;kinds[i]=M.kind_(i);$(['info','art','season'][kinds[i]]).append(b);M.pick(i);let p;for(let k=0;k<(i===7?150:75);k++)p=M.tick(1/30);tiles[i]=c.getContext('2d');paint(tiles[i],p)}
- $('ver').textContent='Version '+BUILD;
+ $('ver').textContent='Version '+BUILD;$('look').value=LOOKS[store('look')]?store('look'):'pixel';wear($('look').value);$('look').onchange=e=>{store('look',e.target.value);wear(e.target.value)};new ResizeObserver(place).observe(cv);addEventListener('scroll',()=>document.body.classList.contains('fill')&&place());
  art=+(store('art')??0)||0;seas=SEAS[store('seas')]?store('seas'):'in';$('seas').textContent=SEAS[seas];
  $('seas').onclick=()=>{seas={in:'all',all:'off',off:'in'}[seas];store('seas',seas);$('seas').textContent=SEAS[seas]};
  wide=(store('wide')??(Math.min(screen.width,screen.height)>=700?'1':'0'))==='1';press('wide',wide);fit();
