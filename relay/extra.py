@@ -230,6 +230,12 @@ def build(cfg, prev=None):
         import events
         fresh = prev.get("rail", {}).get("day", 0) > now - 86400 - 3 * 3600   # yesterday's list still covers the small hours
         part(["rail"], lambda: {"rail": events.crossings(get(cfg["rail"]), now)}, "rat", 3 * 3600 if fresh else 0)
+    if cfg.get("cinema"):
+        import cinema
+        part(["cine"], lambda: {"cine": cinema.lake(get, cfg["cinema"], clean, now)}, "nat", 1500 if prev.get("cine", {}).get("day", 0) > now - 86400 else 0)
+    if cfg.get("sun"):
+        import sky
+        part(["sun"], lambda: {"sun": sky.build(get, cfg["sun"], now)}, "uat", 840)
     if cfg.get("cast"):
         def c():
             got = {}
@@ -274,6 +280,18 @@ def cpp(doc):
     if r:
         o.append("  static const Pass R[] = {" + ", ".join("{%d, %d, %d, %d}" % tuple(x) for x in r["p"]) + "};")
         o.append("  now.npass = 0; for (auto &r : R) now.pass[now.npass++] = r; now.passDay = %du;" % r["day"])
+    n = doc.get("cine")
+    if n:
+        o.append("  static const Film F[] = {" + ", ".join("{%s, %s, %d, {%s}, {%s}, %d}" % (q(f["t"]), q(f["r"]), f["m"], ", ".join(str(x[0]) for x in f["s"][:20]), ", ".join("'%s'" % x[1] for x in f["s"][:20]), len(f["s"][:20])) for f in n["f"]) + "};")
+        o.append("  now.nfilm = 0; for (auto &f : F) now.film[now.nfilm++] = f; now.filmDay = %du;" % n["day"])
+    u = doc.get("sun")
+    if u:
+        o.append("  SpaceWx &u = now.space; u = SpaceWx(); now.spaceOk = true; u.kp = %sf; u.wind = %d; u.flux = %d; u.spots = %d; u.bz = %d; snprintf(u.flare, sizeof u.flare, \"%%s\", %s); u.r = %d; u.s = %d; u.g = %d; u.flareM = %d; u.flareX = %d; u.proton = %d; u.at = %du;"
+                 % (u.get("kp", -1), u.get("w", 0), u.get("f", 0), u.get("n", -1), u.get("bz", 0), q(u.get("x", "")), u.get("r", 0), u.get("s", 0), u.get("g", 0), u.get("fm", 0), u.get("fx", 0), u.get("pp", 0), u.get("at", 0)))
+        o.append("  { static const float KF[] = {%s}, KD[] = {%s}; static const uint8_t GD[] = {%s}; for (float k : KF) if (k >= 0 && u.nkp < 8) u.kpNext[u.nkp++] = k; for (int i = 0; i < 3; i++) { u.kpDay[i] = KD[i]; u.gDay[i] = GD[i]; } }"
+                 % (", ".join("%sf" % k for k in (u.get("kf") or [-1])), ", ".join("%sf" % k for k in (u.get("kd") or [0, 0, 0])[:3]), ", ".join(str(k) for k in (u.get("gd") or [0, 0, 0])[:3])))
+        if u.get("sp"):
+            o.append("  { static const SunSpot S[] = {" + ", ".join("{%d, %d, %d}" % tuple(x) for x in u["sp"]) + "}; for (auto &x : S) u.spot[u.nspot++] = x; }")
     o.append("}")
     return "\n".join(o) + "\n"
 
@@ -292,6 +310,12 @@ if __name__ == "__main__":
             doc["ev"] = {"op": events.oakpark(events.library(e("lib_json.json"), clean, at), events.village(t("vop_cal.html"), clean), clean, at, park=events.parks(t("pd_ev.html"), clean)),
                          "cc": events.around(events.county(t("cc.html"), clean, at), events.tribe(e("cc_fest.json"), clean, "T", once=True), at), "fp": events.forest(e("fp_next.json"), clean, at)}
             doc["rail"] = events.crossings(e("metra.zip"), at)
+        if os.path.exists(os.path.join(d, "cc")):   # saved 2026-12-29 about noon, Chicago time
+            import cinema
+            doc["cine"] = cinema.lake(lambda u: open(os.path.join(d, "cc", "today.html" if u.endswith("12-29") else "tomorrow.html"), "rb").read(), "{date}", clean, 1798567800)
+        if os.path.exists(os.path.join(d, "sw")):   # saved 2026-12-29 about 11:45 in the morning, Chicago time
+            import sky
+            doc["sun"] = sky.build(lambda n: open(os.path.join(d, "sw", n), "rb").read(), {"scales": "scales.json", "kp": "kpf.json", "wind": "wind.json", "mag": "mag.json", "daily": "dsi.txt", "regions": "regions.json", "flare": "flare.json"}, 1798566300)
         sys.stdout.write(cpp(doc))
     else:
         print(json.dumps(build(cfg), indent=1))

@@ -82,11 +82,11 @@ body:not(.fill) .unit:not(.real) .shell{width:min(62vw,44dvh,300px);margin:auto;
 </dl></div>
 </div></section>
 <button id="out">Close</button>
-<script src="modes.js?v=15"></script>
+<script src="modes.js?v=16"></script>
 <script>{
 const $=i=>document.getElementById(i),N=240,cv=$('screen'),g=cv.getContext('2d'),img=g.createImageData(N,N),px=new Uint32Array(img.data.buffer);
 const lut=new Uint32Array(65536);for(let i=0;i<65536;i++){const r=(i>>11)*255/31|0,G=(i>>5&63)*255/63|0,b=(i&31)*255/31|0;lut[i]=0xff000000|b<<16|G<<8|r}
-const BUILD=15;let M,cur=0,hr=-1,run=true,live=true,auto=true,arts=true,art=0,hold=0,since=0,last=0,mins=0,wide=false,ww=0,wh=240,seas='in',turn=0;const tiles=[],btn=[],kinds=[],names=[];let skip=new Set(),editing=false,railm=15,shuffle=false,order=[],picks=null;const shown=[new Set(),new Set()],prior=[];
+const BUILD=16;let M,cur=0,hr=-1,run=true,live=true,auto=true,arts=true,art=0,hold=0,since=0,last=0,mins=0,wide=false,ww=0,wh=240,seas='in',turn=0;const tiles=[],btn=[],kinds=[],names=[];let skip=new Set(),editing=false,railm=15,shuffle=false,order=[],picks=null;const shown=[new Set(),new Set()],prior=[];
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 const paint=(c,p)=>{const s=new Uint16Array(M.memory.buffer,p,N*N);for(let i=0;i<N*N;i++)px[i]=lut[s[i]];c.putImageData(img,0,0)};
 // the main screen: square, or wider when the wide set is on (the chosen tile shows the square part of the same picture)
@@ -109,7 +109,7 @@ const press=(id,on)=>$(id).setAttribute('aria-pressed',on);
 // ---- live data. Inside Claude a snapshot of the feeds is saved for this page (live/now) and arrives here; on an ordinary web host the page reads the feeds itself.
 // Either way the text a feed sent goes to the same readers the board uses. Nothing from a feed is ever put into the page as markup.
 const KIND={obs:2,hourly:3,daily:4,nfl:5,nba:6,nhl:7,mlb:8,news:9,quakes:10,planes:11,extra:20},RADAR=12,OPARK=21,SAVED='Monday, December 28 at 4:49 PM Central';
-const GROUP={'the weather':['hourly'],scores:['nfl','nba','nhl','mlb'],headlines:['news'],earthquakes:['quakes'],planes:['planes'],'the radar':['radar'],'movies, uploads, Chicago, world news, the lake, events and the crossings':['extra'],'Oak Park trains':['oakpark']};
+const GROUP={'the weather':['hourly'],scores:['nfl','nba','nhl','mlb'],headlines:['news'],earthquakes:['quakes'],planes:['planes'],'the radar':['radar'],'movies, uploads, Chicago, world news, the lake, events, the crossings, showtimes and space weather':['extra'],'Oak Park trains':['oakpark']};
 const seen={},utf=new TextEncoder();let hourBody=null,hourOf=0,direct=false,late=false,wxSet=false;
 const give=(k,b,fresh)=>{const p=M.room_(b.length);if(!p)return 0;new Uint8Array(M.memory.buffer,p,b.length).set(b);return M.feed_(k,b.length,fresh?1:0)};
 const ago=s=>s<90?'just now':s<5400?Math.round(s/60)+' minutes ago':s<129600?Math.round(s/3600)+' hours ago':Math.round(s/86400)+' days ago';
@@ -164,7 +164,7 @@ const heardCast=c=>{if(!c||typeof c!=='object')return;casts=c;const b=$('cast').
  if(!now||!(now.at>castAt))return;const fresh=Date.now()/1e3-now.at<7200,first=!castAt;castAt=now.at;store('castAt',castAt);if(!first&&fresh&&snd&&!quiet()&&!document.hidden)playCast(castKind)};
 // ---- filling a screen: whole dots only, dimmer at night, and the screen stays awake where the browser allows it
 const fit=()=>{const f=document.body.classList.contains('fill'),d=devicePixelRatio||1;let w=0,h=N,s=Math.max(1,Math.floor(Math.min(innerWidth,innerHeight)*d/N))/d;
- if(wide&&f){const s2=Math.max(1,Math.floor(innerHeight*d/N))/d,c=Math.floor(innerWidth/s2);if(c>=336){s=s2;w=Math.min(400,c&~1);h=Math.floor(innerHeight/s)}}else if(wide){w=344;h=256}
+ if(wide&&f){const s2=Math.max(1,Math.floor(innerHeight*d/N))/d,c=Math.floor(innerWidth/s2);if(c>=336){s=s2;w=Math.min(480,c&~1);h=Math.floor(innerHeight/s)}}else if(wide){w=344;h=256}
  if(M&&(w!==ww||(w&&h!==wh))){ww=M.wide_?.(w,h)||0;wh=ww?M.tall_():N;cv.width=ww||N;cv.height=wh;if(!run)show(1/30)}
  cv.style.aspectRatio=(ww||N)+'/'+wh;cv.style.width=f?(ww||N)*s+'px':'';cv.style.height=f?wh*s+'px':'';document.body.classList.toggle('wide',!!ww);place()};
 const dim=()=>{const h=new Date().getHours();cv.style.filter=[look.filter||'',document.body.classList.contains('fill')&&(h>=23||h<6)?'brightness(.4)':''].join(' ').trim()};

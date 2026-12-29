@@ -42,5 +42,15 @@
   "parks": "https://pdop.org/upcomingevents/",
   "chicago": "https://www.choosechicago.com/wp-json/tribe/events/v1/events?per_page=50&start_date={today}&categories=festivals-fairs-special-events"
  },
- "rail": "https://schedules.metrarail.com/gtfs/schedule.zip"
+ "rail": "https://schedules.metrarail.com/gtfs/schedule.zip",
+ "sun": {
+  "scales": "https://services.swpc.noaa.gov/products/noaa-scales.json",
+  "kp": "https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json",
+  "wind": "https://services.swpc.noaa.gov/products/summary/solar-wind-speed.json",
+  "mag": "https://services.swpc.noaa.gov/products/summary/solar-wind-mag-field.json",
+  "daily": "https://services.swpc.noaa.gov/text/daily-solar-indices.txt",
+  "regions": "https://services.swpc.noaa.gov/json/solar_regions.json",
+  "flare": "https://services.swpc.noaa.gov/json/goes/primary/xray-flares-latest.json"
+ },
+ "cinema": "https://www.classiccinemas.com/program?location=lake&date={date}"
 }
