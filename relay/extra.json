@@ -32,10 +32,6 @@
   "npr": [
    "NPR News Now",
    "https://feeds.npr.org/500005/podcast.xml"
-  ],
-  "bbc": [
-   "Minute",
-   "https://podcasts.files.bbci.co.uk/p03q8kd9.rss"
   ]
  }
 }
