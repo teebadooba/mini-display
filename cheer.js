@@ -97,7 +97,7 @@ const asked = () => {
 
 // ---- the video: YouTube's embedded player, exactly over its place in the picture. One player is made the first time a song is wanted, and kept:
 // a phone or tablet lets a video start by itself only in a player that the person has started by hand once, and a player that is there starts sooner.
-let loading = null, tube = null;  // tube: {box, player, ready, want, key, refused}
+let loading = null, tube = null;  // tube: {box, note, player, ready, want, key, refused, state}
 const youtube = () => loading = loading || new Promise((done, fail) => {
   if (window.YT?.Player) return done();
   if (window.YT) window.YT = undefined;  // a first try that stopped half way would make YouTube's script do nothing the second time
@@ -105,6 +105,12 @@ const youtube = () => loading = loading || new Promise((done, fail) => {
   s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { s.remove(); fail(new Error('YouTube could not be reached')) }; document.head.append(s);
 });
 const WHY = {2: 'the link is not right', 5: 'the player failed', 100: 'the video is gone or private', 101: 'its owner does not let other pages play it', 150: 'its owner does not let other pages play it', 153: 'YouTube wants the page on its real address'};
+const NOTE = {'-1': 'If the song does not start, tap the video', 5: 'If the song does not start, tap the video', 3: 'Loading the song', 2: 'Paused. Tap the video'};
+const STATE = {'-1': 'waiting for a tap on the video', 5: 'waiting for a tap on the video', 3: 'still loading the song', 2: 'paused', 0: 'at the end of the video'};
+const caption = () => {  // "Try it" says on the video itself what it is waiting for; a playing video has nothing over it
+  if (!tube) return; const a = active, t = a?.video && a.trial && tube.state !== 1 ? (tube.ready ? NOTE[tube.state] || NOTE[-1] : 'Loading YouTube') : '';
+  if (tube.note.textContent !== t) { tube.note.textContent = t; tube.note.style.display = t ? 'block' : 'none' }
+};
 const REFUSED = 'this browser wants the first video started by hand: press Try it and tap the video once';
 const layout = () => {
   const c = api.screen, r = c.getBoundingClientRect(), x = r.width / c.width, y = r.height / c.height, b = tube.box;  // one dot, across and down
@@ -115,10 +121,12 @@ const show = yes => {  // the waiting player stays in the page, unseen and silen
   if (!tube) return; const b = tube.box;
   b.id = yes ? 'cheervideo' : 'cheeridle'; b.style.opacity = yes ? 1 : 0; b.style.pointerEvents = yes ? 'auto' : 'none';
   if (yes) layout(); else try { tube.player?.stopVideo?.() } catch {}
+  caption();
 };
 const scrap = () => { const t = tube; tube = null; if (!t) return; try { t.player?.destroy?.() } catch {} t.box.remove() };
 const unvideo = safe(a => {
   const v = a.video; a.video = null; if (!v) return;
+  if (a.trial && !v.on) say('The video did not start. The player was ' + (tube?.ready ? STATE[tube.state] || 'not answering' : 'still loading YouTube') + '.');
   clearTimeout(v.timer); show(false);
 });
 const giveUp = (a, why) => {  // no video after all: the picture fills its middle, and the tune plays
@@ -139,6 +147,7 @@ const slow = (a, refused) => {  // the video has not started
   giveUp(a, refused || tube?.ready ? REFUSED : 'it had not started after ' + FIRST + ' seconds');
 };
 const began = safe(e => {  // the player says what it is doing; it only matters to the celebration that is showing it
+  if (tube) tube.state = e.data; caption();
   const a = active, v = a?.video; if (!v) return;
   if (e.data === 1 && !v.on) {
     v.on = true; tube.refused = false; clearTimeout(v.timer); say('');
@@ -150,11 +159,12 @@ const video = (a, want) => {
   const v = a.video = {on: false, asked: false, timer: 0};
   if (tube) {
     show(true); v.timer = setTimeout(() => slow(a), (tube.ready ? PATIENCE : FIRST) * 1e3);
-    if (tube.ready) tube.player.loadVideoById({videoId: want.id, startSeconds: want.at}); else tube.want = want;
-    return;
+    if (tube.ready) { tube.state = -1; tube.player.loadVideoById({videoId: want.id, startSeconds: want.at}) } else tube.want = want;
+    caption(); return;
   }
-  const box = document.createElement('div'), spot = document.createElement('div'), mine = tube = {box, player: null, ready: false, want: null, key: '', refused: false};
-  box.style.cssText = 'position:fixed;z-index:9;overflow:hidden;background:#000'; box.append(spot); document.body.append(box); show(true);
+  const box = document.createElement('div'), spot = document.createElement('div'), note = document.createElement('div'), mine = tube = {box, note, player: null, ready: false, want: null, key: '', refused: false, state: -1};
+  note.style.cssText = 'display:none;position:absolute;z-index:1;left:0;right:0;bottom:0;padding:.35em .5em;background:rgba(0,0,0,.82);color:#fff;font:600 clamp(11px,3.4vw,17px)/1.2 system-ui,sans-serif;text-align:center;pointer-events:none';
+  box.style.cssText = 'position:fixed;z-index:9;overflow:hidden;background:#000'; box.append(spot, note); document.body.append(box); show(true);
   v.timer = setTimeout(() => slow(a), FIRST * 1e3);
   youtube().then(safe(() => {
     if (tube !== mine) return;
@@ -162,7 +172,7 @@ const video = (a, want) => {
       playerVars: {autoplay: 1, start: want.at, controls: 0, playsinline: 1, rel: 0, ...(/^http/.test(location.protocol) ? {origin: location.origin} : {})},
       events: {
         onReady: safe(e => {
-          if (tube !== mine) return; mine.ready = true; const w = mine.want, now = active?.video; mine.want = null;
+          if (tube !== mine) return; mine.ready = true; caption(); const w = mine.want, now = active?.video; mine.want = null;
           if (!now) return show(false);  // the celebration it was made for is over
           clearTimeout(now.timer); now.timer = setTimeout(() => slow(active), PATIENCE * 1e3);
           if (w) e.target.loadVideoById({videoId: w.id, startSeconds: w.at}); else e.target.playVideo();
