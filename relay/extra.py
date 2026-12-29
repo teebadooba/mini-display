@@ -8,6 +8,8 @@ the state of the L lines, boiled down to one small JSON object the screen reads 
    "lines": [{"n": "RED", "c": "c60c30", "s": 0 normal / 1 planned work or a note / 2 delays or disruption, "m": the status in words}],
    "world": [headline from abroad, ...], "wby": whose, "planet": [environment and climate headline, ...],
    "lake": {"w": water temperature F, "a": air F, "ws": wind mph, "wg": gust, "wd": "NE", "lv": level in feet, "al": warning in force, "days": [{"n": "TONIGHT", "lo": 1, "hi": 2, "w": "E 6-12 MPH"}]},
+   "ev": {"op": [event, ...], "cc": [...], "fp": [...]}   (Oak Park, Cook County, the Forest Preserves; an event is {"t","p","s","m","a","k"}, see events.py),
+   "rail": {"day": local midnight, "p": [[minutes at Oak Park Ave, at Harlem Ave, flags, train number], ...]}   (Metra's timetable at two crossings, see events.py),
    "cast": {"npr": {"u": sound file of the newest news bulletin, "at": when it went out}, ...}}   (cast is read by the page, not the screen)
 
 Sources and the channels to follow are in extra.json beside this file. Uses only Python's standard library and curl.
@@ -204,6 +206,26 @@ def build(cfg, prev=None):
         part(["world", "wby"], w, "wat", 1500)
     if cfg.get("planet"): part(["planet"], lambda: {"planet": mix(cfg["planet"], 8)}, "pat", 3000)
     if cfg.get("lake"): part(["lake"], lambda: {"lake": lake(cfg["lake"])}, "kat", 1500)
+    if cfg.get("events"):
+        import events
+        def ev():
+            day = time.strftime("%Y-%m-%d", time.gmtime(now - 6 * 3600)); later = time.strftime("%Y-%m-%d", time.gmtime(now + 13 * 86400))
+            src = {k: u.replace("{today}", day).replace("{later}", later) for k, u in cfg["events"].items()}; old = prev.get("ev", {}); got = {}
+            def one(key, fn):
+                try: got[key] = fn()
+                except Exception as e:
+                    print("extra: events %s failed (%s)" % (key, e))
+                    if key in old: got[key] = old[key]
+            txt = lambda k: get(src[k]).decode("utf-8", "replace")
+            one("op", lambda: events.oakpark(events.library(get(src["library"]), clean, now), events.village(txt("village"), clean), clean, now))
+            one("cc", lambda: events.county(txt("county"), clean, now))
+            one("fp", lambda: events.forest(get(src["forest"]), clean, now))
+            return {"ev": got}
+        part(["ev"], ev, "eat", 1500)
+    if cfg.get("rail"):
+        import events
+        fresh = prev.get("rail", {}).get("day", 0) > now - 86400 - 3 * 3600   # yesterday's list still covers the small hours
+        part(["rail"], lambda: {"rail": events.crossings(get(cfg["rail"]), now)}, "rat", 3 * 3600 if fresh else 0)
     if cfg.get("cast"):
         def c():
             got = {}
@@ -239,6 +261,15 @@ def cpp(doc):
                  % (round(k.get("w", -99)), k.get("a", -99), k.get("ws", 0), k.get("wg", 0), q(k.get("wd", "")), k.get("lv", 0), "true" if "lv" in k else "false", q(k.get("al", ""))))
         o.append("  static const LakeDay D[] = {" + ", ".join("{%s, %d, %d, %s}" % (q(d["n"]), d["lo"], d["hi"], q(d["w"])) for d in k.get("days", [])) + "};")
         o.append("  for (auto &d : D) k.day[k.nday++] = d;")
+    for key, slot in (("op", "EV_OAKPARK"), ("cc", "EV_COUNTY"), ("fp", "EV_FOREST")):
+        l = (doc.get("ev") or {}).get(key) or []
+        if l:
+            o.append("  { static const Event E[] = {" + ", ".join("{%s, %s, %du, %d, %s, '%s'}" % (q(e["t"]), q(e["p"]), e["s"], e["m"], "true" if e["a"] else "false", e["k"]) for e in l) + "};")
+            o.append("    now.nev[%s] = 0; for (auto &e : E) now.ev[%s][now.nev[%s]++] = e; }" % (slot, slot, slot))
+    r = doc.get("rail")
+    if r:
+        o.append("  static const Pass R[] = {" + ", ".join("{%d, %d, %d, %d}" % tuple(x) for x in r["p"]) + "};")
+        o.append("  now.npass = 0; for (auto &r : R) now.pass[now.npass++] = r; now.passDay = %du;" % r["day"])
     o.append("}")
     return "\n".join(o) + "\n"
 
@@ -251,6 +282,12 @@ if __name__ == "__main__":
                "local": local(rd("bcc.body").decode("utf-8", "replace")), "by": clean(cfg.get("localBy", "LOCAL"), 13), "lines": lines(rd("cta.body"))}
         doc.update({"world": heads(rd("world.body").decode("utf-8", "replace"), 10), "wby": "NPR", "planet": list(dict.fromkeys(x for pair in zip(heads(rd("env.body").decode("utf-8", "replace"), 5), heads(rd("clim.body").decode("utf-8", "replace"), 5)) for x in pair))[:8],
                     "lake": dict(harbor(rd("chii.body")), days=nearshore(json.loads(rd("nsh.json"))["productText"]), w=38.3, lv=578.64)})   # the water temperature and level here are stand-ins: the gauge could not be read when the sample was saved
+        if os.path.exists(os.path.join(d, "ev")):   # saved 2026-12-29 about 8:50 in the morning, Chicago time
+            import events
+            at = 1798555800; e = lambda n: open(os.path.join(d, "ev", n), "rb").read(); t = lambda n: e(n).decode("utf-8", "replace")
+            doc["ev"] = {"op": events.oakpark(events.library(e("lib_json.json"), clean, at), events.village(t("vop_cal.html"), clean), clean, at),
+                         "cc": events.county(t("cc.html"), clean, at), "fp": events.forest(e("fp_next.json"), clean, at)}
+            doc["rail"] = events.crossings(e("metra.zip"), at)
         sys.stdout.write(cpp(doc))
     else:
         print(json.dumps(build(cfg), indent=1))

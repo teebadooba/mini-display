@@ -33,5 +33,12 @@
    "NPR News Now",
    "https://feeds.npr.org/500005/podcast.xml"
   ]
- }
+ },
+ "events": {
+  "forest": "https://fpdcc.com/wp-json/tribe/events/v1/events?per_page=30&start_date={today}",
+  "library": "https://oakpark.librarycalendar.com/events/feed/json?start={today}&end={later}",
+  "village": "https://www.oak-park.us/Community/Events-and-Activities/Calendar",
+  "county": "https://www.cookcountyil.gov/calendar"
+ },
+ "rail": "https://schedules.metrarail.com/gtfs/schedule.zip"
 }

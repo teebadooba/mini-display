@@ -26,7 +26,8 @@ button[aria-pressed=true]{background:var(--hot);color:var(--on);border-color:var
 .modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;margin-top:8px}
 .modes button{padding:4px 4px 6px;font-size:13px;line-height:1.2;display:flex;flex-direction:column;gap:5px}.modes canvas{border-radius:7px}
 .modes span{margin:auto}
-.modes button.out canvas{opacity:.28;filter:grayscale(1)}.modes button.out span{text-decoration:line-through;opacity:.6}body.strike .modes button{outline:2px dashed var(--hot);outline-offset:1px}
+.modes button.out canvas{opacity:.28;filter:grayscale(1)}.modes button.out span{text-decoration:line-through;opacity:.6}body.strike .modes button,body.reorder .modes button{outline:2px dashed var(--hot);outline-offset:1px}
+.modes button{position:relative}.modes button[data-n]::after{content:attr(data-n);position:absolute;top:2px;left:2px;min-width:22px;padding:0 5px;border-radius:11px;background:var(--hot);color:var(--on);border:2px solid var(--card);font-weight:600;font-size:13px;line-height:18px}
 label{display:block;margin-top:16px;font-weight:600}input[type=range]{width:100%;height:44px;accent-color:var(--hot);margin:0;display:block}
 small{font-size:14px;display:block;margin-top:14px}
 .low{background:var(--low)}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,64px)}
@@ -51,7 +52,7 @@ body:not(.fill) .unit:not(.real) .shell{width:min(62vw,44dvh,300px);margin:auto;
 <div><h1>The world on a tiny screen</h1>
 <h3>Info</h3><div class="modes" id="info"></div><h3>Art and games</h3><div class="modes" id="art"></div>
 <h3>Seasonal</h3><div class="modes" id="season"></div><div class="row" style="margin-top:8px"><button id="seas">Seasonal</button></div>
-<h3>Rotation</h3><div class="row" style="margin-top:0"><button id="strike" aria-pressed="false">Choose what is in the rotation</button><button id="allin" hidden>Put everything back</button></div><p class="hint" id="strikenote">Turn this on, then tap any mode above to strike it from the loop or put it back. A struck mode still shows when you pick it by hand.</p>
+<h3>Rotation</h3><div class="row" style="margin-top:0"><button id="strike" aria-pressed="false">Choose what is in the rotation</button><button id="allin" hidden>Put everything back</button><button id="shuffle" aria-pressed="false">Shuffle the order: off</button><button id="reorder" aria-pressed="false">Set your own order</button><button id="noorder" hidden>Back to the usual order</button></div><p class="hint" id="ordernote" hidden>Tap the modes above in the order you want them. Any you leave untapped follow in their usual order. Press Done ordering to save.</p><p class="hint" id="strikenote">Turn this on, then tap any mode above to strike it from the loop or put it back. A struck mode still shows when you pick it by hand.</p>
 <h3>Look</h3><div class="row" style="margin-top:0"><select id="look" aria-label="Look of the screen"><option value="pixel">Pixel (the usual)</option><option value="led">LED wall</option><option value="crt">Old TV</option><option value="gb">Pocket game green</option><option value="amber">Amber terminal</option><option value="paper">Paper and ink</option><option value="red">Night red</option></select></div><p class="hint">The same modes through a different screen. Try them filled.</p>
 <h3>Wide set</h3><div class="row" style="margin-top:0"><button id="wide" aria-pressed="false">Widen every mode with a side panel</button></div><div class="row" id="railset" style="margin-top:8px" role="group" aria-label="What the side panel shows"></div><p class="hint" id="widenote">For an iPad or any screen wider than it is tall. The mode keeps its place on the left, and a panel on the right carries the time and whatever you switch on above, top to bottom, as far as the room goes. Where the screen has rows to spare a ticker of scores and headlines runs along the bottom.</p>
 <div class="row"><button id="prev">Previous</button><button id="next">Next</button><button id="play" aria-pressed="false">Pause</button><button id="auto" aria-pressed="true">Loop the modes</button><button id="arts" aria-pressed="true">Include art and games</button></div>
@@ -81,11 +82,11 @@ body:not(.fill) .unit:not(.real) .shell{width:min(62vw,44dvh,300px);margin:auto;
 </dl></div>
 </div></section>
 <button id="out">Close</button>
-<script src="modes.js?v=11"></script>
+<script src="modes.js?v=12"></script>
 <script>{
 const $=i=>document.getElementById(i),N=240,cv=$('screen'),g=cv.getContext('2d'),img=g.createImageData(N,N),px=new Uint32Array(img.data.buffer);
 const lut=new Uint32Array(65536);for(let i=0;i<65536;i++){const r=(i>>11)*255/31|0,G=(i>>5&63)*255/63|0,b=(i&31)*255/31|0;lut[i]=0xff000000|b<<16|G<<8|r}
-const BUILD=11;let M,cur=0,hr=-1,run=true,live=true,auto=true,arts=true,art=0,hold=0,since=0,last=0,mins=0,wide=false,ww=0,wh=240,seas='in',turn=0;const tiles=[],btn=[],kinds=[],names=[];let skip=new Set(),editing=false,railm=15;
+const BUILD=12;let M,cur=0,hr=-1,run=true,live=true,auto=true,arts=true,art=0,hold=0,since=0,last=0,mins=0,wide=false,ww=0,wh=240,seas='in',turn=0;const tiles=[],btn=[],kinds=[],names=[];let skip=new Set(),editing=false,railm=15,shuffle=false,order=[],picks=null;const shown=[new Set(),new Set()],prior=[];
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 const paint=(c,p)=>{const s=new Uint16Array(M.memory.buffer,p,N*N);for(let i=0;i<N*N;i++)px[i]=lut[s[i]];c.putImageData(img,0,0)};
 // the main screen: square, or wider when the wide set is on (the chosen tile shows the square part of the same picture)
@@ -103,12 +104,12 @@ let big=img,bpx=px;const show=dt=>{const w=ww||N,h=ww?wh:N;if(big.width!==w||big
  if(B)for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)bpx[i]=((x+y)&1?B:A)[s[i]];else for(let i=0;i<w*h;i++)bpx[i]=A[s[i]];g.putImageData(big,0,0);tiles[cur]?.putImageData(big,0,0)};
 const word=(p,n=40)=>{const u=new Uint8Array(M.memory.buffer,p,Math.min(n,M.memory.buffer.byteLength-p)),e=u.indexOf(0);return new TextDecoder().decode(u.slice(0,e<0?u.length:e))};
 const clock=()=>{const d=new Date();if(live)mins=d.getHours()*60+d.getMinutes();M.clock_(mins/60|0,mins%60,d.getSeconds(),d.getDay(),d.getMonth()+1,d.getDate());M.when(Date.now()/1e3|0,-d.getTimezoneOffset());if(hr!==(mins/60|0)){hr=mins/60|0;if(wxSet||!seen.hourly)M.sky_(+$('wx').value)}$('time').value=mins;$('tlab').textContent=new Date(2026,0,1,mins/60|0,mins%60).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
-const go=i=>{cur=(i+M.count())%M.count();M.pick(cur);since=0;store('mode3',names[cur]);btn.forEach((b,k)=>b.setAttribute('aria-pressed',k===cur));if(!run){for(let k=0;k<60;k++)M.tick(1/30);show(1/30)}};
+const go=i=>{cur=(i+M.count())%M.count();M.pick(cur);since=0;const part=kinds[cur]?1:0;shown[part].add(names[cur]);prior[part]=cur;store('mode3',names[cur]);btn.forEach((b,k)=>b.setAttribute('aria-pressed',k===cur));if(!run){for(let k=0;k<60;k++)M.tick(1/30);show(1/30)}};
 const press=(id,on)=>$(id).setAttribute('aria-pressed',on);
 // ---- live data. Inside Claude a snapshot of the feeds is saved for this page (live/now) and arrives here; on an ordinary web host the page reads the feeds itself.
 // Either way the text a feed sent goes to the same readers the board uses. Nothing from a feed is ever put into the page as markup.
 const KIND={obs:2,hourly:3,daily:4,nfl:5,nba:6,nhl:7,mlb:8,news:9,quakes:10,planes:11,extra:20},RADAR=12,OPARK=21,SAVED='Monday, December 28 at 4:49 PM Central';
-const GROUP={'the weather':['hourly'],scores:['nfl','nba','nhl','mlb'],headlines:['news'],earthquakes:['quakes'],planes:['planes'],'the radar':['radar'],'movies, uploads, Chicago, world news and the lake':['extra'],'Oak Park trains':['oakpark']};
+const GROUP={'the weather':['hourly'],scores:['nfl','nba','nhl','mlb'],headlines:['news'],earthquakes:['quakes'],planes:['planes'],'the radar':['radar'],'movies, uploads, Chicago, world news, the lake, events and the crossings':['extra'],'Oak Park trains':['oakpark']};
 const seen={},utf=new TextEncoder();let hourBody=null,hourOf=0,direct=false,late=false,wxSet=false;
 const give=(k,b,fresh)=>{const p=M.room_(b.length);if(!p)return 0;new Uint8Array(M.memory.buffer,p,b.length).set(b);return M.feed_(k,b.length,fresh?1:0)};
 const ago=s=>s<90?'just now':s<5400?Math.round(s/60)+' minutes ago':s<129600?Math.round(s/3600)+' hours ago':Math.round(s/86400)+' days ago';
@@ -173,10 +174,21 @@ const awake=()=>{if(document.body.classList.contains('fill')&&document.visibilit
 const LOOP=20,ART=45,HOLD=180,SEAS={in:'Seasonal in the loop: in season only',all:'Seasonal in the loop: all of them',off:'Seasonal in the loop: none'};
 const pick=i=>{hold=HOLD;go(i)};
 // After a round of info modes comes one break: art and games, and seasonal modes when they are switched in, take turns.
-const of=k=>kinds.map((v,i)=>v===k&&!skip.has(names[i])?i:-1).filter(i=>i>=0);
+// Your own order is a list of titles; modes it does not name follow in their usual order.
+const rank=i=>{const r=order.indexOf(names[i]);return r<0?order.length+i:r},ranked=l=>l.sort((x,y)=>rank(x)-rank(y));
+const of=k=>{const l=kinds.map((v,i)=>v===k&&!skip.has(names[i])?i:-1).filter(i=>i>=0);return shuffle?l:ranked(l)};
+// Shuffle draws from whatever has not shown yet this round (part 0: info, part 1: the breaks), and never the one that part showed last if there is another.
+const draw=(list,part)=>{let left=list.filter(i=>!shown[part].has(names[i]));if(!left.length){list.forEach(i=>shown[part].delete(names[i]));left=list}const other=left.filter(i=>i!==prior[part]),from=other.length?other:left;go(from[Math.random()*from.length|0])};
+const arrange=()=>ranked([...btn.keys()]).forEach(i=>$(['info','art','season'][kinds[i]]).append(btn[i]));
+const ordered=()=>{$('noorder').hidden=!order.length},shuffled=()=>{press('shuffle',shuffle);$('shuffle').textContent='Shuffle the order: '+(shuffle?'on':'off');$('reorder').disabled=shuffle};
+// while you set an order, picks holds the titles tapped so far
+const ordering=(on,save=true)=>{if(!on&&picks&&save&&picks.length){order=picks;store('order',JSON.stringify(order));arrange()}picks=on?[]:null;btn.forEach(b=>delete b.dataset.n);press('reorder',on);document.body.classList.toggle('reorder',on);$('reorder').textContent=on?'Done ordering':'Set your own order';$('ordernote').hidden=!on;ordered()};
+const place_=i=>{if(!picks.includes(names[i]))btn[i].dataset.n=picks.push(names[i])};
+const striking=on=>{editing=on;press('strike',on);document.body.classList.toggle('strike',on);$('strike').textContent=on?'Done choosing':'Choose what is in the rotation'};
 const strike=i=>{const n=names[i];skip.has(n)?skip.delete(n):skip.add(n);store('skip',JSON.stringify([...skip]));marks()},marks=()=>{btn.forEach((b,i)=>{b.classList.toggle('out',skip.has(names[i]));b.title=skip.has(names[i])?'Struck from the rotation':''});$('allin').hidden=!skip.size};
 const onward=()=>{const info=of(0),a=arts?of(1):[],s=seas==='off'?[]:of(2).filter(i=>seas==='all'||M.season_(i));if(!info.length&&!a.length&&!s.length)return;  // everything struck: stay put
- if(info.length){const at=info.indexOf(cur),was=kinds[cur]===0?info.findIndex(i=>i>cur):0;if(at<0&&was>=0)return go(info[was]);if(at>=0&&at<info.length-1)return go(info[at+1]);if(!a.length&&!s.length)return go(info[0])}
+ if(shuffle){const pool=[...a,...s];if(info.length&&(!pool.length||info.some(i=>!shown[0].has(names[i]))))return draw(info,0);shown[0].clear();return draw(pool,1)}
+ if(info.length){const at=info.indexOf(cur),was=kinds[cur]===0?info.findIndex(i=>rank(i)>rank(cur)):0;if(at<0&&was>=0)return go(info[was]);if(at>=0&&at<info.length-1)return go(info[at+1]);if(!a.length&&!s.length)return go(info[0])}
  turn++;const from=s.length&&(turn&1||!a.length)?s:a;art=(art+1)%1e6;store('art',art);go(from[(art>>1)%from.length])};
 const loop=t=>{requestAnimationFrame(loop);if(t-last<30)return;const dt=Math.min((t-last)/1000,.05);last=t;if(!run)return;clock();since+=dt;if(hold>0)hold-=dt;else if(auto&&since>(kinds[cur]===0?LOOP:ART))onward();show(dt);effects()};
 const leave=()=>{document.body.classList.remove('fill');store('fill','0');fit();dim();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
@@ -185,7 +197,7 @@ let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idl
  const bytes=Uint8Array.from(atob(MODES),c=>c.charCodeAt(0));
  const {instance}=await WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:new Proxy({},{get:()=>()=>0})});
  M=instance.exports;M._initialize?.();M.start(Date.now()&0x7fffffff);$('wx').value=M.wxnow();clock();
- for(let i=0;i<M.count();i++){const b=document.createElement('button'),c=document.createElement('canvas'),s=document.createElement('span');c.width=c.height=N;names[i]=s.textContent=word(M.title(i));b.append(c,s);b.onclick=()=>editing?strike(i):pick(i);btn[i]=b;kinds[i]=M.kind_(i);$(['info','art','season'][kinds[i]]).append(b);M.pick(i);let p;for(let k=0;k<(i===7?150:75);k++)p=M.tick(1/30);tiles[i]=c.getContext('2d');paint(tiles[i],p)}
+ for(let i=0;i<M.count();i++){const b=document.createElement('button'),c=document.createElement('canvas'),s=document.createElement('span');c.width=c.height=N;names[i]=s.textContent=word(M.title(i));b.append(c,s);b.onclick=()=>editing?strike(i):picks?place_(i):pick(i);btn[i]=b;kinds[i]=M.kind_(i);$(['info','art','season'][kinds[i]]).append(b);M.pick(i);let p;for(let k=0;k<(i===7?150:75);k++)p=M.tick(1/30);tiles[i]=c.getContext('2d');paint(tiles[i],p)}
  $('ver').textContent='Version '+BUILD;$('look').value=LOOKS[store('look')]?store('look'):'pixel';wear($('look').value);$('look').onchange=e=>{store('look',e.target.value);wear(e.target.value)};new ResizeObserver(place).observe(cv);addEventListener('scroll',()=>document.body.classList.contains('fill')&&place());
  art=+(store('art')??0)||0;seas=SEAS[store('seas')]?store('seas'):'in';$('seas').textContent=SEAS[seas];
  $('seas').onclick=()=>{seas={in:'all',all:'off',off:'in'}[seas];store('seas',seas);$('seas').textContent=SEAS[seas]};
@@ -193,7 +205,10 @@ let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idl
  $('wide').onclick=()=>{wide=!wide;store('wide',wide?'1':'0');press('wide',wide);fit()};
  press('play',!run);$('play').textContent=run?'Pause':'Play';
  try{skip=new Set(JSON.parse(store('skip')||'[]').filter(n=>names.includes(n)))}catch{}marks();
- $('strike').onclick=()=>{editing=!editing;press('strike',editing);document.body.classList.toggle('strike',editing);$('strike').textContent=editing?'Done choosing':'Choose what is in the rotation'};$('allin').onclick=()=>{skip.clear();store('skip','[]');marks()};
+ $('strike').onclick=()=>{if(picks)ordering(false);striking(!editing)};
+ try{const o=JSON.parse(store('order')||'[]');order=o.filter(n=>names.includes(n))}catch{}arrange();ordered();shuffle=store('shuffle')==='1';shuffled();
+ $('reorder').onclick=()=>{if(!picks&&editing)striking(false);ordering(!picks)};$('noorder').onclick=()=>{order=[];store('order','[]');ordering(false,false);arrange()};
+ $('shuffle').onclick=()=>{if(picks)ordering(false);shuffle=!shuffle;store('shuffle',shuffle?'1':'0');shuffled();if(shuffle){shown.forEach(x=>x.clear());shown[kinds[cur]?1:0].add(names[cur])}};$('allin').onclick=()=>{skip.clear();store('skip','[]');marks()};
  const RAIL=[[1,'Weather'],[2,'My team'],[4,'Headlines'],[16,'Chicago headlines'],[32,'World headlines'],[64,'L lines'],[128,'Lake'],[256,'Oak Park trains'],[8,'Planes count']];railm=+(store('rail')??15);if(!(railm>=0&&railm<512))railm=15;M.rail_?.(railm);
  RAIL.forEach(([bit,label])=>{const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-pressed',!!(railm&bit));b.onclick=()=>{railm^=bit;store('rail',railm);b.setAttribute('aria-pressed',!!(railm&bit));M.rail_?.(railm);if(!run)show(1/30)};$('railset').append(b)});
  castKind=store('cast')||'';castAt=+(store('castAt')||0)||0;$('cast').value=castKind;castBtn();$('cast').onchange=e=>{castKind=e.target.value;store('cast',castKind);castAt=casts[castKind]?.at||0;store('castAt',castAt);castBtn();if(castKind&&!snd)$('snd').onclick()};
