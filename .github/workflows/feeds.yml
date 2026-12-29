@@ -1,0 +1,29 @@
+# Headlines (NPR) and planes (adsb.fi) do not let a web page on another site read them.
+# This job reads both every few minutes and leaves them in live.json on the branch "data", where the page picks them up.
+# It only runs while the repository is public, when these minutes are free.
+name: Headlines and planes
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: feeds
+  cancel-in-progress: true
+jobs:
+  read:
+    if: github.repository_visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the feeds
+        run: python3 relay/snap.py live.json relay/urls.json
+      - name: Leave them on the data branch
+        run: |
+          mkdir fresh && cp live.json fresh/ && cd fresh
+          git init -q -b data
+          git add live.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Latest headlines and planes"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data

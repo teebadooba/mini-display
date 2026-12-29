@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mini display modes</title>
+<meta name="claude:search" content="A tiny desk screen you can play with in the browser. Eight information modes show the day at a glance, planes overhead, storm radar, sports scores, news headlines, a day and night world map with earthquakes, a city skyline and a split-flap board. Seven more are pixel art and self-playing games. Pick a mode, change the time and weather, or fill an iPad in a dock, with chimes and live feed data. Also compares the cost with similar gadgets.">
+<link rel="artifact-thumbnail" href="thumb.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Mini display">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&family=Pixelify+Sans:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffcb3d,#2b1a45);--ink:light-dark(#241536,#fff3d6);--low:light-dark(#fff6df,#1c102f);--card:light-dark(#fff6df,#3c2760);--hot:light-dark(#c92f4b,#ff6f7d);--on:light-dark(#fff,#2b1023);--line:light-dark(#24153633,#fff3d633)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+h3{font-size:17px;margin:18px 0 0}h1,h2{font:600 clamp(32px,5vw,48px)/1.05 "Pixelify Sans",Outfit,sans-serif;margin:0}h2{font-size:clamp(26px,3.6vw,36px)}
+p{margin:8px 0 0;max-width:62ch}a{color:inherit}
+.band{padding:clamp(20px,3.4vw,48px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.top{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,3.5vw,52px);align-items:center}
+.unit{justify-self:center;width:min(100%,540px)}.unit.real{width:calc(272px * 1.17)}
+.shell{background:linear-gradient(160deg,#fffdf6,#d9d0bd);border-radius:8.5%;padding:7.3%;box-shadow:inset 0 -6px 0 #b9ae97,inset 0 3px 0 #fff,0 16px 0 -4px #0003}
+.glass{display:block;background:#08080c;border-radius:3%;padding:1.2%;box-shadow:inset 0 0 0 2px #2b2833,0 0 0 3px #a99e88}
+canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated}#screen{border-radius:1.5%;touch-action:manipulation;cursor:pointer}
+.foot{width:46%;height:22px;margin:-2px auto 0;background:#c9bfa9;border-radius:0 0 14px 14px;box-shadow:inset 0 7px 0 #a99e88}
+button,select{font:inherit;color:inherit;min-height:44px;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:6px 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--hot);color:var(--on);border-color:var(--hot)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;margin-top:8px}
+.modes button{padding:4px 4px 6px;font-size:13px;line-height:1.2;display:flex;flex-direction:column;gap:5px}.modes canvas{border-radius:7px}
+.modes span{margin:auto}
+label{display:block;margin-top:16px;font-weight:600}input[type=range]{width:100%;height:44px;accent-color:var(--hot);margin:0;display:block}
+small{font-size:14px;display:block;margin-top:14px}
+.low{background:var(--low)}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,64px)}
+.bar{margin-top:14px}.bar div{display:flex;justify-content:space-between;gap:12px}.bar i{display:block;height:20px;border-radius:0 8px 8px 0;background:light-dark(#d9a821,#7a59b5);margin-top:3px}.bar.me i{background:var(--hot)}.bar.me{font-weight:600}
+dl{margin:14px 0 0}dt{font-weight:600;margin-top:14px}dd{margin:2px 0 0}
+.age{margin:14px auto 0;text-align:center;font-size:14px;max-width:46ch}.age.old{color:var(--hot);font-weight:600}
+ol{margin:10px 0 0;padding-left:22px;max-width:62ch}li{margin-top:6px}
+body.fill{overflow:hidden}body.fill #screen{position:fixed;inset:0;margin:auto;width:min(100vw,100dvh);height:min(100vw,100dvh);z-index:9;border-radius:0}body.fill::before{content:"";position:fixed;inset:0;background:#000;z-index:8}
+body.fill .age{position:fixed;left:10px;bottom:8px;margin:0;z-index:10;color:#8a8a94;font-size:12px;text-align:left;max-width:calc((100vw - min(100vw,100dvh))/2 - 20px);min-width:150px;text-shadow:0 0 4px #000}body.fill .age.old{color:#ffb454}
+#out{display:none;position:fixed;right:12px;top:12px;z-index:10;background:#222c;color:#fff;border-color:#fff5}body.fill #out{display:block}body.fill.idle #out{opacity:0}
+@media(max-width:640px){.top,.two{grid-template-columns:minmax(0,1fr)}.unit{width:min(100%,420px)}.modes button{font-size:13px}}
+</style></head><body>
+<claude-header></claude-header>
+<section class="band"><div class="in top">
+<div class="unit" id="unit"><div class="shell"><div class="glass"><canvas id="screen" width="240" height="240" role="img" aria-label="The mini display, running the chosen mode"></canvas></div></div><div class="foot"></div><p class="age" id="age" role="status"></p></div>
+<div><h1>The world on a tiny screen</h1>
+<h3>Info</h3><div class="modes" id="info"></div><h3>Art and games</h3><div class="modes" id="art"></div>
+<div class="row"><button id="prev">Previous</button><button id="next">Next</button><button id="play" aria-pressed="false">Pause</button><button id="auto" aria-pressed="true">Loop the info modes</button></div>
+<label for="time">Time of day: <span id="tlab"></span></label><input type="range" id="time" min="0" max="1439" step="1">
+<div class="row" style="margin-top:0"><button id="live" aria-pressed="true">Use the real time</button><select id="wx" aria-label="Weather"><option value="0">Clear</option><option value="1">Cloudy</option><option value="2">Rain</option><option value="3">Snow</option><option value="4">Storms</option><option value="5">Fog</option></select><button id="real" aria-pressed="false">About real size</button><button id="fill">Fill this screen</button><button id="snd" aria-pressed="false">Sound</button><button id="say" aria-pressed="false">Read new headlines aloud</button></div>
+<small id="note">The line under the screen says when the feeds were last read. A page inside Claude can't fetch from other sites by itself, so each refresh is a short Claude run that reads the feeds and hands them to this page. Until the first one arrives it plays a saved copy of the real feeds, taken Monday, December 28, 2026 at 4:49 PM Central. The clock, the day and night map and its far-off clocks are always live. The weather menu changes the sky only. Chicago is set as home. Sound plays a short chime when one of your teams scores, when rain moves in and when the top headline changes, and stays quiet from 10 PM to 7 AM. Browsers only allow sound after a tap, so tap Sound again whenever the page reloads.</small></div>
+</div></section>
+<section class="band low"><div class="in two">
+<div><h2>What similar gadgets cost</h2><div id="bars"></div><small>Prices as listed December 26 to 28, 2026. The last bar is the screen board alone, at the top of its usual range. You would add a USB-C charger and a stand.</small></div>
+<div><h2>Where the live info comes from</h2><dl>
+<dt>Storm radar</dt><dd><a href="https://mesonet.agron.iastate.edu/ogc/">Iowa State's copy of the national radar</a>, a new picture every 5 minutes.</dd>
+<dt>Planes overhead</dt><dd><a href="https://adsb.fi/">adsb.fi</a>, a community flight tracker that needs no key. The screen looks every 30 seconds. Airplanes.live, the first pick, now asks for a paid key.</dd>
+<dt>Scores</dt><dd>ESPN's scoreboard feed. It is unofficial, so ESPN could change it without notice.</dd>
+<dt>News</dt><dd>NPR's headline feed. Most news sites with an RSS feed can be added.</dd>
+<dt>Earthquakes</dt><dd>The US Geological Survey's feed.</dd>
+<dt>Weather</dt><dd>The National Weather Service forecast.</dd></dl></div>
+<div><h2>Use an iPad as the screen</h2><ol>
+<li>Open this page in Safari on the iPad and tap Fill this screen. The picture is kept at a whole number of dots, so it stays sharp.</li>
+<li>In Settings, under Display and Brightness, set Auto-Lock to Never while it sits in the dock, and keep it on the charger.</li>
+<li>To stop stray taps leaving the page, turn on Guided Access (Settings, Accessibility), then triple-click the top button with this page open.</li>
+<li>Tap Sound if you want chimes. They come out of whatever the iPad is playing through, including a Bluetooth speaker.</li>
+<li>Tap the left or right half of the picture to change mode. From 11 PM to 6 AM the picture dims.</li></ol>
+<h3>Or a screen of its own</h3><dl>
+<dt>Guition ESP32-S3-4848S040, usually $20 to $28</dt><dd>A 4-inch, 480 by 480 color touch screen with Wi-Fi and its own small computer. Choose the version without a relay, because the relay one is made to switch wall power. <a href="https://www.atomic14.com/esp32/boards/guition-4848s040/">Specs and where to buy</a></dd>
+<dt>A stand</dt><dd>There is a <a href="https://makerworld.com/en/models/2581572-guition-esp32s3-4848s040-case-stand-v3">free case and stand to 3D print</a> made for this exact board.</dd>
+<dt>The other choice: Waveshare, $32.99</dt><dd>Same size and sharpness, sold directly by its maker, without a case. <a href="https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?sku=28154">Waveshare 4-inch</a></dd>
+</dl></div>
+</div></section>
+<button id="out">Close</button>
+<script src="modes.js"></script>
+<script>{
+const $=i=>document.getElementById(i),N=240,cv=$('screen'),g=cv.getContext('2d'),img=g.createImageData(N,N),px=new Uint32Array(img.data.buffer);
+const lut=new Uint32Array(65536);for(let i=0;i<65536;i++){const r=(i>>11)*255/31|0,G=(i>>5&63)*255/63|0,b=(i&31)*255/31|0;lut[i]=0xff000000|b<<16|G<<8|r}
+let M,cur=0,hr=-1,run=!matchMedia('(prefers-reduced-motion:reduce)').matches,live=true,auto=true,since=0,last=0,mins=0;
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
+const paint=(c,p)=>{const s=new Uint16Array(M.memory.buffer,p,N*N);for(let i=0;i<N*N;i++)px[i]=lut[s[i]];c.putImageData(img,0,0)};
+const word=(p,n=40)=>{const u=new Uint8Array(M.memory.buffer,p,Math.min(n,M.memory.buffer.byteLength-p)),e=u.indexOf(0);return new TextDecoder().decode(u.slice(0,e<0?u.length:e))};
+const clock=()=>{const d=new Date();if(live)mins=d.getHours()*60+d.getMinutes();M.clock_(mins/60|0,mins%60,d.getSeconds(),d.getDay(),d.getMonth()+1,d.getDate());M.when(Date.now()/1e3|0,-d.getTimezoneOffset());if(hr!==(mins/60|0)){hr=mins/60|0;if(wxSet||!seen.hourly)M.sky_(+$('wx').value)}$('time').value=mins;$('tlab').textContent=new Date(2026,0,1,mins/60|0,mins%60).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
+const go=i=>{cur=(i+M.count())%M.count();M.pick(cur);since=0;store('mode2',cur);[...document.querySelectorAll('.modes button')].forEach((b,k)=>b.setAttribute('aria-pressed',k===cur));if(!run){for(let k=0;k<60;k++)M.tick(1/30);paint(g,M.tick(1/30))}};
+const press=(id,on)=>$(id).setAttribute('aria-pressed',on);
+// ---- live data. Inside Claude a snapshot of the feeds is saved for this page (live/now) and arrives here; on an ordinary web host the page reads the feeds itself.
+// Either way the text a feed sent goes to the same readers the board uses. Nothing from a feed is ever put into the page as markup.
+const KIND={obs:2,hourly:3,daily:4,nfl:5,nba:6,nhl:7,mlb:8,news:9,quakes:10,planes:11},RADAR=12,SAVED='Monday, December 28 at 4:49 PM Central';
+const GROUP={'the weather':['hourly'],scores:['nfl','nba','nhl','mlb'],headlines:['news'],earthquakes:['quakes'],planes:['planes'],'the radar':['radar']};
+const seen={},utf=new TextEncoder();let hourBody=null,hourOf=0,direct=false,late=false,wxSet=false;
+const give=(k,b,fresh)=>{const p=M.room_(b.length);if(!p)return 0;new Uint8Array(M.memory.buffer,p,b.length).set(b);return M.feed_(k,b.length,fresh?1:0)};
+const ago=s=>s<90?'just now':s<5400?Math.round(s/60)+' minutes ago':s<129600?Math.round(s/3600)+' hours ago':Math.round(s/86400)+' days ago';
+const status=()=>{const t=$('age'),at=Object.values(seen);
+ if(!at.length){t.textContent=(late?'The live feeds can\'t be reached yet. ':'')+'Showing the saved copy from '+SAVED+'.';t.classList.toggle('old',late);return}
+ const newest=Math.max(...at),age=Date.now()/1e3-newest,miss=Object.keys(GROUP).filter(n=>!GROUP[n].some(f=>f in seen));
+ t.textContent=(direct?'Live. ':'')+'Feeds last read '+ago(age)+', at '+new Date(newest*1e3).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.'+(miss.length?' Still the saved copy: '+miss.join(', ')+'.':'');
+ t.classList.toggle('old',age>3*3600)};
+const took=(n,at)=>{seen[n]=at;if(n==='hourly'){M.own_();hourOf=Date.now()/36e5|0}};
+const fresh=()=>{if(!wxSet)$('wx').value=M.wxnow();listen();status();if(!run)paint(g,M.tick(1/30))};
+const take=d=>{if(!d||typeof d!=='object')return;let any=false;const ok=f=>f&&typeof f==='object'&&typeof f.at==='number'&&f.at<Date.now()/1e3+600;
+ for(const n in KIND){const f=d[n];if(!ok(f)||typeof f.body!=='string'||f.body.length>4e5||!(f.at>(seen[n]||0)))continue;const b=utf.encode(f.body);if(n==='hourly')hourBody=b;if(give(KIND[n],b)){took(n,f.at);any=true}}
+ const r=d.radar;if(ok(r)&&r.at>(seen.radar||0)&&Array.isArray(r.png)&&r.png.length===8){let k=0;r.png.forEach((x,i)=>{try{k+=give(RADAR+i,Uint8Array.from(atob(x),c=>c.charCodeAt(0)))}catch{}});if(k===8){took('radar',r.at);any=true}}
+ if(any)fresh()};
+let where=null;const addr=()=>where=where||(async()=>{await pull(0);await pull(1)})().finally(()=>{if(!word(M.url_(3),400))where=null});  // the weather service says where home's forecasts live; ask once
+const pull=async(k,n)=>{if(k>1&&k<5&&!word(M.url_(k),400))await addr().catch(()=>{});const u=word(M.url_(k),400);if(!u)return 0;
+ const r=await fetch(u,{cache:'no-store'});if(!r.ok)return 0;const b=new Uint8Array(await r.arrayBuffer());if(n==='hourly')hourBody=b;const ok=give(k,b,1);if(ok&&n){took(n,Date.now()/1e3|0);fresh()}return ok};
+const every=(secs,fn)=>{const turn=()=>fn().catch(()=>{}).finally(()=>setTimeout(turn,secs*1e3));turn()};
+const feeds=()=>{setInterval(()=>{status();dim();const h=Date.now()/36e5|0;if(hourBody&&h!==hourOf){hourOf=h;give(3,hourBody);if(!wxSet)$('wx').value=M.wxnow()}},30000);status();
+ if(window.claude?.use){const wait=setTimeout(()=>{late=!Object.keys(seen).length;status()},10000);
+  window.claude.use('db').then(db=>{if(!db)return;db.doc('live/now').onSnapshot(sn=>{if(!sn.metadata?.fromCache){clearTimeout(wait);late=false}if(sn.exists)take(sn.data());status()},()=>{clearTimeout(wait);status()})}).catch(()=>{})}
+ else if(location.protocol!=='file:'||/direct/.test(location.search)){direct=true;$('note').textContent='This page reads the feeds itself: weather every 10 minutes, scores every 2, radar and earthquakes every 5. Headlines and planes do not let a web page read them directly, so a small job on GitHub reads those every few minutes and the page picks them up, which leaves the planes a few minutes behind. The line under the screen says when the feeds were last read, and names anything still showing a saved copy. Chicago is set as home. The weather menu changes the sky only. Sound plays a short chime when one of your teams scores, when rain moves in and when the top headline changes, and stays quiet from 10 PM to 7 AM. Browsers only allow sound after a tap, so tap Sound again whenever the page reloads.';  // weather every 10 minutes, scores every 2, radar and earthquakes every 5, planes every half minute
+  every(600,()=>pull(2,'obs'));every(1800,()=>pull(3,'hourly'));every(3600,()=>pull(4,'daily'));['nfl','nba','nhl','mlb'].forEach((n,i)=>every(120,()=>pull(5+i,n)));
+  every(300,()=>pull(10,'quakes'));const q=new URLSearchParams(location.search),h=location.hostname,r=location.pathname.split('/').filter(Boolean)[0];
+  const relay=location.protocol==='file:'?q.get('relay'):h.endsWith('.github.io')&&r?'https://raw.githubusercontent.com/'+h.split('.')[0]+'/'+r+'/data/live.json':'';  // headlines and planes, read on GitHub for this page
+  if(relay)every(240,async()=>{const a=await fetch(relay,{cache:'no-store'});if(a.ok)take(await a.json())});every(300,async()=>{let k=0;for(let i=0;i<8;i++)k+=await pull(RADAR+i);if(k===8){took('radar',Date.now()/1e3|0);fresh()}})}};
+// ---- sound: a chime when one of your teams scores, when rain moves in and when the top headline changes. Quiet at night.
+let ac=null,snd=false,say=false,heard=null;
+const quiet=()=>{const h=new Date().getHours();return h>=22||h<7};
+const note=(f,at,len)=>{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+at;o.type='triangle';o.frequency.value=f;v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(.14,t+.02);v.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+len+.05)};
+const chime=(notes,even)=>{if(!snd||!ac||(quiet()&&!even))return;ac.resume?.();notes.forEach((f,i)=>note(f,i*.15,.55))};
+const speak=(t,even)=>{if(!say||!snd||!t||(quiet()&&!even)||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(t);u.rate=.95;speechSynthesis.speak(u)}catch{}};
+const listen=()=>{const now={mine:M.mine_(),wet:M.wet_(),top:word(M.news_(0),100)};
+ if(heard){if(now.mine>heard.mine)chime([523,659,784,1047]);else if(now.wet&&!heard.wet)chime([440,392,330]);else if(now.top&&now.top!==heard.top)chime([880,988]);if(now.top&&now.top!==heard.top)speak(now.top)}heard=now};
+// ---- filling a screen: whole dots only, dimmer at night, and the screen stays awake where the browser allows it
+const fit=()=>{if(!document.body.classList.contains('fill')){cv.style.width=cv.style.height='';return}const d=devicePixelRatio||1,k=Math.max(1,Math.floor(Math.min(innerWidth,innerHeight)*d/N))/d*N;cv.style.width=cv.style.height=k+'px'};
+const dim=()=>{const h=new Date().getHours();cv.style.filter=document.body.classList.contains('fill')&&(h>=23||h<6)?'brightness(.4)':''};
+const awake=()=>{if(document.body.classList.contains('fill')&&document.visibilityState==='visible')navigator.wakeLock?.request('screen').catch(()=>{})};
+const INFO=8,LOOP=20;
+const pick=i=>{auto=false;press('auto',false);go(i)};
+const loop=t=>{requestAnimationFrame(loop);if(t-last<30)return;const dt=Math.min((t-last)/1000,.05);last=t;if(!run)return;clock();since+=dt;if(auto&&since>LOOP)go(cur<INFO?(cur+1)%INFO:0);paint(g,M.tick(dt))};
+const leave=()=>{document.body.classList.remove('fill');store('fill','0');fit();dim();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
+let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add('idle'),3000)};
+(async()=>{
+ const bytes=Uint8Array.from(atob(MODES),c=>c.charCodeAt(0));
+ const {instance}=await WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:new Proxy({},{get:()=>()=>0})});
+ M=instance.exports;M._initialize?.();M.start(Date.now()&0x7fffffff);$('wx').value=M.wxnow();clock();
+ for(let i=0;i<M.count();i++){const b=document.createElement('button'),c=document.createElement('canvas'),s=document.createElement('span');c.width=c.height=N;s.textContent=word(M.title(i));b.append(c,s);b.onclick=()=>pick(i);$(i<INFO?'info':'art').append(b);M.pick(i);let p;for(let k=0;k<(i===7?150:75);k++)p=M.tick(1/30);paint(c.getContext('2d'),p)}
+ press('play',!run);$('play').textContent=run?'Pause':'Play';
+ go(+(store('mode2')??0)||0);requestAnimationFrame(loop);feeds();
+ if(store('fill')==='1'||navigator.standalone||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches){document.body.classList.add('fill');fit();dim();wake();awake()}
+ $('prev').onclick=()=>pick(cur-1);$('next').onclick=()=>pick(cur+1);
+ $('play').onclick=()=>{run=!run;press('play',!run);$('play').textContent=run?'Pause':'Play'};
+ $('auto').onclick=()=>{auto=!auto;since=0;press('auto',auto);if(auto&&cur>=INFO)go(0)};
+ const still=()=>{clock();if(!run)paint(g,M.tick(1/30))};
+ $('time').oninput=e=>{live=false;mins=+e.target.value;press('live',false);still()};
+ $('live').onclick=()=>{live=!live;press('live',live);still()};
+ $('wx').onchange=e=>{wxSet=true;M.sky_(+e.target.value);still()};
+ $('real').onclick=()=>press('real',$('unit').classList.toggle('real'));
+ $('fill').onclick=()=>{document.body.classList.add('fill');store('fill','1');fit();dim();wake();awake();const de=document.documentElement;try{(de.requestFullscreen||de.webkitRequestFullscreen)?.call(de)?.catch?.(()=>{})}catch{}};
+ $('out').onclick=leave;addEventListener('pointermove',wake);addEventListener('pointerdown',wake);addEventListener('resize',fit);document.addEventListener('fullscreenchange',fit);document.addEventListener('visibilitychange',()=>{awake();if(snd)ac?.resume?.()});
+ $('snd').onclick=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume?.()}catch{}snd=!snd&&!!ac;if(!snd&&say){say=false;press('say',false)}press('snd',snd);chime([659,784],true)};
+ $('say').onclick=()=>{say=!say;if(say&&!snd)$('snd').onclick();say=say&&snd;press('say',say);if(say)speak(word(M.news_(0),100),true);else window.speechSynthesis?.cancel()};
+ cv.onclick=e=>{const r=cv.getBoundingClientRect();pick(cur+(e.clientX<r.left+r.width/2?-1:1))};
+ addEventListener('keydown',e=>{if(e.key==='Escape')leave();if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')pick(cur+1);if(e.key==='ArrowLeft')pick(cur-1)});
+})().catch(e=>{g.fillStyle='#fff';g.font='12px sans-serif';g.fillText('This browser could not start the modes.',14,120);console.error(e)});
+const B=[['Klydoclock animation clock','$379.00',379,'https://store.moma.org/products/klydoclock-digital-animation-desk-clock-ebony.oembed'],['Mach 2 Lite flight tracker','$249.99',249.99,'https://www.flighttrackerled.com/features/departure-board'],['FlightWall Mini','$175.00',175,'https://theflightwall.com/products/flightwall-mini-flight-tracking-led-display'],['Divoom Pixoo-64','$149.99',149.99,'https://www.divoom.com/collections/pixel-display/products/pixoo-64'],['This one, screen only','about $28',28]];
+$('bars').innerHTML=B.map(([n,p,v,u])=>`<div class="bar${u?'':' me'}"><div>${u?`<a href="${u}">${n}</a>`:`<span>${n}</span>`}<span>${p}</span></div><i style="width:${v/3.79}%"></i></div>`).join('');
+}</script></body></html>

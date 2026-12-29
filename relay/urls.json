@@ -1,0 +1,4 @@
+{
+ "news": "https://feeds.npr.org/1001/rss.xml",
+ "planes": "https://opendata.adsb.fi/api/v3/lat/41.8800/lon/-87.6300/dist/25"
+}
