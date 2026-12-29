@@ -217,8 +217,12 @@ def build(cfg, prev=None):
                     print("extra: events %s failed (%s)" % (key, e))
                     if key in old: got[key] = old[key]
             txt = lambda k: get(src[k]).decode("utf-8", "replace")
-            one("op", lambda: events.oakpark(events.library(get(src["library"]), clean, now), events.village(txt("village"), clean), clean, now))
-            one("cc", lambda: events.county(txt("county"), clean, now))
+            def soft(fn):   # a second source that fails leaves the tab with its first
+                try: return fn()
+                except Exception as e: print("extra: an events source failed (%s)" % e); return []
+            one("op", lambda: events.oakpark(events.library(get(src["library"]), clean, now), events.village(txt("village"), clean), clean, now,
+                                             park=soft(lambda: events.parks(txt("parks"), clean)) if "parks" in src else ()))
+            one("cc", lambda: events.around(soft(lambda: events.county(txt("county"), clean, now)), events.tribe(get(src["chicago"]), clean, "T", once=True) if "chicago" in src else [], now))
             one("fp", lambda: events.forest(get(src["forest"]), clean, now))
             return {"ev": got}
         part(["ev"], ev, "eat", 1500)
@@ -285,8 +289,8 @@ if __name__ == "__main__":
         if os.path.exists(os.path.join(d, "ev")):   # saved 2026-12-29 about 8:50 in the morning, Chicago time
             import events
             at = 1798555800; e = lambda n: open(os.path.join(d, "ev", n), "rb").read(); t = lambda n: e(n).decode("utf-8", "replace")
-            doc["ev"] = {"op": events.oakpark(events.library(e("lib_json.json"), clean, at), events.village(t("vop_cal.html"), clean), clean, at),
-                         "cc": events.county(t("cc.html"), clean, at), "fp": events.forest(e("fp_next.json"), clean, at)}
+            doc["ev"] = {"op": events.oakpark(events.library(e("lib_json.json"), clean, at), events.village(t("vop_cal.html"), clean), clean, at, park=events.parks(t("pd_ev.html"), clean)),
+                         "cc": events.around(events.county(t("cc.html"), clean, at), events.tribe(e("cc_fest.json"), clean, "T", once=True), at), "fp": events.forest(e("fp_next.json"), clean, at)}
             doc["rail"] = events.crossings(e("metra.zip"), at)
         sys.stdout.write(cpp(doc))
     else:

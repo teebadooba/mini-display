@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """What is on nearby, and the trains through two street crossings, for relay/extra.py.
 
-Events, soonest first, as {"t": title, "p": place, "s": start in seconds since 1970, "m": minutes it lasts (0 unknown), "a": 1 all day, "k": kind letter}:
-  oak park   the public library's programs (its calendar's JSON) and the village's calendar page
-  county     Cook County government's calendar page (board meetings, clinics, fairs)
+Events, soonest first (kinds: L library, V village, P park district, C county government, T things to do around Chicago, F forest preserves), as {"t": title, "p": place, "s": start in seconds since 1970, "m": minutes it lasts (0 unknown), "a": 1 all day, "k": kind letter}:
+  oak park   the public library's programs (its calendar's JSON), the village's calendar page and the park district's special events page
+  county     Cook County government's calendar page (board meetings, clinics, fairs) and Choose Chicago's festivals and special events
   forest     the Forest Preserves of Cook County's events (The Events Calendar's JSON)
 
 Trains: Metra's published timetable for the BNSF line (its GTFS download), worked out for the moment each train reaches the
@@ -33,15 +33,39 @@ def tidy(events, now, n):
         if len(out) == n: break
     return out
 
-def forest(body, clean, now, n=12):
-    out = []
+def tribe(body, clean, kind, once=False):
+    """Any calendar kept with WordPress's The Events Calendar. once: one entry a title, for a listing that repeats a festival every day."""
+    out, seen = [], set()
     for e in json.loads(body).get("events", []):
         try: s, f = stamp(e["start_date"]), stamp(e["end_date"])
         except Exception: continue
         v = e.get("venue") if isinstance(e.get("venue"), dict) else {}
-        place = clean(v.get("venue") or "", 29)
-        out.append({"t": clean(e.get("title") or "", 61), "p": place or clean(v.get("city") or "", 29), "s": s, "m": max(0, min(1440, (f - s) // 60)), "a": int(bool(e.get("all_day"))), "k": "F"})
-    return tidy(out, now, n)
+        place = clean(re.sub(r"\s+\d{2,5}\s+[NSEW]\.?\s.*", "", html.unescape(v.get("venue") or "")), 29)   # some venues have their street address tacked on
+        t = clean(e.get("title") or "", 61)
+        if once and t in seen: continue
+        seen.add(t)
+        out.append({"t": t, "p": place or clean(v.get("city") or "", 29), "s": s, "m": max(0, min(1440, (f - s) // 60)), "a": int(bool(e.get("all_day"))), "k": kind})
+    return out
+
+def forest(body, clean, now, n=12):
+    return tidy(tribe(body, clean, "F"), now, n)
+
+def parks(page, clean):
+    """The park district's special events, from the cards on its page."""
+    out = []
+    for c in re.split(r'<[a-z]+ class="pdop_event_card"', page)[1:]:
+        t = re.search(r"pdop_event_card_title[^>]*>(.*?)</h", c, re.S)
+        m = [html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", k)).strip()) for k in re.findall(r"pdop_event_card_meta_item[^>]*>(.*?)</(?:div|li|span|p)>", c, re.S)]
+        d = re.search(r"([A-Z][a-z]+) (\d{1,2}),? (\d{4})", m[0]) if m else None
+        if not t or not d or d.group(1)[:3] not in MONTHS: continue   # "Stay tuned for dates!"
+        day = "%s-%02d-%02d" % (d.group(3), MONTHS[d.group(1)[:3]], int(d.group(2)))
+        h = re.findall(r"(\d{1,2}):(\d\d)\s*([ap])m", m[1], re.I) if len(m) > 1 else []
+        clock = lambda x: (int(x[0]) % 12 + (12 if x[2].lower() == "p" else 0)) * 60 + int(x[1])
+        if h: s, mins, allday = stamp("%s %02d:%02d:00" % (day, clock(h[0]) // 60, clock(h[0]) % 60)), (max(0, clock(h[1]) - clock(h[0])) if len(h) > 1 else 0), 0
+        else: s, mins, allday = stamp(day + " 00:00:00"), 0, 1
+        place = m[2] if len(m) > 2 and not re.search(r"\d:\d\d|stay tuned", m[2], re.I) else "Park District"
+        out.append({"t": clean(re.sub(r"<[^>]+>", "", t.group(1)), 61), "p": clean(place, 29), "s": s, "m": mins, "a": allday, "k": "P"})
+    return out
 
 def library(body, clean, now):
     out = []
@@ -71,10 +95,15 @@ def village(page, clean):
         out.append({"t": clean(t.group(1), 61), "p": "VILLAGE OF OAK PARK", "s": s, "m": 0, "a": allday, "k": "V"})
     return out
 
-def oakpark(lib, vil, clean, now, n=12):
-    """Mostly the library, which has something most days, but the village's next few always get a place."""
-    v = tidy(vil, now, 4); l = tidy(lib, now, n - len(v))
+def oakpark(lib, vil, clean, now, n=12, park=()):
+    """Mostly the library, which has something most days, but the next few from the village and the park district always get a place."""
+    v = tidy(vil, now, 3) + tidy(list(park), now, 3); l = tidy(lib, now, n - len(v))
     return sorted(l + v, key=lambda e: (e["s"], e["t"]))
+
+def around(gov, city, now, n=12):
+    """The county tab: the county government's next few, and festivals and special events around Chicago from the city's visitor bureau."""
+    g = tidy(gov, now, 4); c = tidy(city, now, n - len(g))
+    return sorted(g + c, key=lambda e: (e["s"], e["t"]))
 
 def county(page, clean, now, n=12):
     i = page.find("calendar_options")

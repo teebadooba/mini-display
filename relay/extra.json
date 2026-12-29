@@ -38,7 +38,9 @@
   "forest": "https://fpdcc.com/wp-json/tribe/events/v1/events?per_page=30&start_date={today}",
   "library": "https://oakpark.librarycalendar.com/events/feed/json?start={today}&end={later}",
   "village": "https://www.oak-park.us/Community/Events-and-Activities/Calendar",
-  "county": "https://www.cookcountyil.gov/calendar"
+  "county": "https://www.cookcountyil.gov/calendar",
+  "parks": "https://pdop.org/upcomingevents/",
+  "chicago": "https://www.choosechicago.com/wp-json/tribe/events/v1/events?per_page=50&start_date={today}&categories=festivals-fairs-special-events"
  },
  "rail": "https://schedules.metrarail.com/gtfs/schedule.zip"
 }
