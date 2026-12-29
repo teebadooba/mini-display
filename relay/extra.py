@@ -5,7 +5,10 @@ the state of the L lines, boiled down to one small JSON object the screen reads 
   {"mat": when the movies were read, "movies": [{"t": title, "c": critics 0-100 or -1, "a": audience or -1, "f": 1 fresh, "k": 1 certified, "w": "DEC 25"}],
    "clips": [{"w": channel, "t": title, "at": seconds since 1970}],
    "lat": when the headlines were read, "by": whose they are, "local": [headline, ...],
-   "lines": [{"n": "RED", "c": "c60c30", "s": 0 normal / 1 planned work or a note / 2 delays or disruption, "m": the status in words}]}
+   "lines": [{"n": "RED", "c": "c60c30", "s": 0 normal / 1 planned work or a note / 2 delays or disruption, "m": the status in words}],
+   "world": [headline from abroad, ...], "wby": whose, "planet": [environment and climate headline, ...],
+   "lake": {"w": water temperature F, "a": air F, "ws": wind mph, "wg": gust, "wd": "NE", "lv": level in feet, "al": warning in force, "days": [{"n": "TONIGHT", "lo": 1, "hi": 2, "w": "E 6-12 MPH"}]},
+   "cast": {"npr": {"u": sound file of the newest news bulletin, "at": when it went out}, ...}}   (cast is read by the page, not the screen)
 
 Sources and the channels to follow are in extra.json beside this file. Uses only Python's standard library and curl.
     extra.py --sample DIR   writes core/sample_extra.cpp to standard output from saved answers in DIR (for the built-in copy)
@@ -72,6 +75,96 @@ def local(xml):
         if len(out) == 10: break
     return out
 
+def heads(xml, n=10):
+    """The item titles of any RSS feed."""
+    out = []
+    for it in re.findall(r"<item[ >](.*?)</item>", xml, re.S):
+        t = re.search(r"<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", it, re.S)
+        if t and clean(t.group(1), 99) and clean(t.group(1), 99) not in out: out.append(clean(t.group(1), 99))
+        if len(out) == n: break
+    return out
+
+def first(sources, n):
+    """sources: [[whose, feed address], ...]. The headlines of the first one that answers, and whose they are."""
+    for by, url in sources:
+        b = get(url)
+        h = heads(b.decode("utf-8", "replace"), n) if b else []
+        if len(h) >= 3: return h, clean(by, 13)
+    return [], ""
+
+def mix(feeds, n):
+    """Headlines from several feeds, taken in turn."""
+    lists = [heads((get(u) or b"").decode("utf-8", "replace"), n) for u in feeds]
+    out = []
+    for i in range(n):
+        for l in lists:
+            if i < len(l) and l[i] not in out: out.append(l[i])
+    return out[:n]
+
+def cast(xml, want):
+    """The newest episode of a news bulletin podcast: where its sound file is, and when it went out. want: a word its title must hold."""
+    ch = re.search(r"<title>(.*?)</title>", xml, re.S)
+    if not ch or want.lower() not in html.unescape(ch.group(1)).lower(): return None
+    it = re.search(r"<item[ >](.*?)</item>", xml, re.S)
+    if not it: return None
+    u, d = re.search(r'<enclosure[^>]*url="([^"]+)"', it.group(1)), re.search(r"<pubDate>(.*?)</pubDate>", it.group(1))
+    if not u or not html.unescape(u.group(1)).startswith("https://"): return None
+    try: at = calendar.timegm(time.strptime(d.group(1).strip()[:25], "%a, %d %b %Y %H:%M:%S"))
+    except Exception: at = 0
+    return {"u": html.unescape(u.group(1)), "at": at}
+
+COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+WORDS = {"NORTH": "N", "NORTHEAST": "NE", "EAST": "E", "SOUTHEAST": "SE", "SOUTH": "S", "SOUTHWEST": "SW", "WEST": "W", "NORTHWEST": "NW", "VARIABLE": "VAR"}
+
+def nearshore(text, zone="Northerly Island"):
+    """The nearshore forecast for Chicago's lakefront: [{"n": "TONIGHT", "lo": 1, "hi": 2, "w": "E 6-12 MPH"}, ...]"""
+    block = next((b for b in text.split("$$") if zone in b), "")
+    out = []
+    for name, body in re.findall(r"^\.([A-Z][A-Z ]+?)\.\.\.(.*?)(?=^\.[A-Z]|\Z)", block, re.S | re.M):
+        body = re.sub(r"\s+", " ", body)
+        w = re.search(r"Waves (\d+) to (\d+) f", body) or re.search(r"Waves (?:around |up to )?(\d+)() f", body)
+        lo, hi = (int(w.group(1)), int(w.group(2) or w.group(1))) if w else (0, 0)
+        if w and not w.group(2) and "or less" in body: lo = 0
+        k = re.search(r"([A-Za-z]+) winds? (?:around )?(\d+)(?: to (\d+))? kt", body)
+        wind = ""
+        if k:
+            a, b = round(int(k.group(2)) * 1.15), round(int(k.group(3) or k.group(2)) * 1.15)
+            wind = "%s %s MPH" % (WORDS.get(k.group(1).upper(), k.group(1).upper()[:3]), ("%d-%d" % (a, b)) if b != a else str(a))
+        out.append({"n": clean(name.replace("REST OF ", "").replace("THIS ", ""), 13), "lo": min(lo, 99), "hi": min(hi, 99), "w": clean(wind, 17)})
+        if len(out) == 4: break
+    return out
+
+def harbor(body):
+    """Wind and air at the harbor station, from the weather service."""
+    d = json.loads(body); rows = [f["properties"] for f in d["features"]] if "features" in d else [d["properties"]]   # newest first; the newest often has gaps
+    v = lambda k: next((x for x in ((r.get(k) or {}).get("value") for r in rows) if x is not None), None)
+    out = {}
+    if v("temperature") is not None: out["a"] = round(v("temperature") * 1.8 + 32)
+    if v("windSpeed") is not None: out["ws"] = round(v("windSpeed") / 1.609)
+    if v("windGust") is not None: out["wg"] = round(v("windGust") / 1.609)
+    if v("windDirection") is not None: out["wd"] = COMPASS[int((v("windDirection") + 22.5) // 45) % 8]
+    return out
+
+def gauge(body):
+    """The newest reading from a NOAA water gauge, or None."""
+    try: return float(json.loads(body)["data"][-1]["v"])
+    except Exception: return None
+
+def lake(cfg):
+    out = {}
+    try:
+        ids = json.loads(get(cfg["nearshore"]))["@graph"]
+        out["days"] = nearshore(json.loads(get("https://api.weather.gov/products/" + ids[0]["id"]))["productText"])
+    except Exception as e: print("extra: lake forecast failed (%s)" % e)
+    try: out.update(harbor(get(cfg["harbor"])))
+    except Exception as e: print("extra: harbor failed (%s)" % e)
+    try: out["al"] = clean(json.loads(get(cfg["alerts"]))["features"][0]["properties"]["event"], 27)
+    except Exception: pass
+    for key, name in (("w", "waterTemp"), ("lv", "waterLevel")):
+        v = gauge(get(cfg[name], 1) or b"") if cfg.get(name) else None
+        if v is not None and -40 < v < 2000: out[key] = round(v, 1 if key == "w" else 2)
+    return out if out.get("days") or "ws" in out else {}
+
 NAMES = {"Red": "RED", "Blue": "BLUE", "Brn": "BROWN", "G": "GREEN", "Org": "ORANGE", "Pink": "PINK", "P": "PURPLE", "Y": "YELLOW"}
 
 def lines(body):
@@ -104,6 +197,22 @@ def build(cfg, prev=None):
     part(["clips"], lambda: {"clips": clips([(who, (get("https://www.youtube.com/feeds/videos.xml?channel_id=" + cid) or b"").decode("utf-8", "replace")) for who, cid in cfg["channels"].items()], prev.get("clips", []))})
     part(["local", "by"], lambda: {"local": local(get(cfg["local"]).decode("utf-8", "replace")), "by": clean(cfg.get("localBy", "LOCAL"), 13)}, "lat", 1800)
     part(["lines"], lambda: {"lines": lines(get(cfg["trains"]))})
+    if cfg.get("world"):
+        def w():
+            h, by = first(cfg["world"], 10)
+            return {"world": h, "wby": by}
+        part(["world", "wby"], w, "wat", 1500)
+    if cfg.get("planet"): part(["planet"], lambda: {"planet": mix(cfg["planet"], 8)}, "pat", 3000)
+    if cfg.get("lake"): part(["lake"], lambda: {"lake": lake(cfg["lake"])}, "kat", 1500)
+    if cfg.get("cast"):
+        def c():
+            got = {}
+            for key, (want, url) in cfg["cast"].items():
+                x = cast((get(url, 1) or b"").decode("utf-8", "replace"), want)
+                if x: got[key] = x
+                elif key in prev.get("cast", {}): got[key] = prev["cast"][key]
+            return {"cast": got}
+        part(["cast"], c, "cat", 540)
     return doc
 
 def cpp(doc):
@@ -118,6 +227,18 @@ def cpp(doc):
     o.append("  now.nlocal = 0; for (auto s : L) snprintf(now.local[now.nlocal++], 100, \"%s\", s); snprintf(now.localBy, sizeof now.localBy, " + q(doc["by"]) + ");")
     o.append("  static const Train T[] = {" + ", ".join("{%s, rgb(0x%s), %d, %s}" % (q(t["n"]), t["c"], t["s"], q(t["m"])) for t in doc["lines"]) + "};")
     o.append("  now.ntrain = 0; for (auto &t : T) now.train[now.ntrain++] = t;")
+    if doc.get("world"):
+        o.append("  static const char *const W[] = {" + ", ".join(q(x) for x in doc["world"]) + "};")
+        o.append("  now.nworld = 0; for (auto s : W) snprintf(now.world[now.nworld++], 100, \"%s\", s); snprintf(now.worldBy, sizeof now.worldBy, " + q(doc["wby"]) + ");")
+    if doc.get("planet"):
+        o.append("  static const char *const P[] = {" + ", ".join(q(x) for x in doc["planet"]) + "};")
+        o.append("  now.nplanet = 0; for (auto s : P) snprintf(now.planet[now.nplanet++], 100, \"%s\", s);")
+    k = doc.get("lake")
+    if k:
+        o.append("  LakeNow &k = now.lake; k = LakeNow(); now.lakeOk = true; k.water = %d; k.air = %d; k.wind = %d; k.gust = %d; snprintf(k.dir, sizeof k.dir, \"%%s\", %s); k.level = %sf; k.hasLevel = %s; snprintf(k.alert, sizeof k.alert, \"%%s\", %s);"
+                 % (round(k.get("w", -99)), k.get("a", -99), k.get("ws", 0), k.get("wg", 0), q(k.get("wd", "")), k.get("lv", 0), "true" if "lv" in k else "false", q(k.get("al", ""))))
+        o.append("  static const LakeDay D[] = {" + ", ".join("{%s, %d, %d, %s}" % (q(d["n"]), d["lo"], d["hi"], q(d["w"])) for d in k.get("days", [])) + "};")
+        o.append("  for (auto &d : D) k.day[k.nday++] = d;")
     o.append("}")
     return "\n".join(o) + "\n"
 
@@ -128,6 +249,8 @@ if __name__ == "__main__":
         d = sys.argv[2]; rd = lambda n: open(os.path.join(d, n), "rb").read()
         doc = {"movies": movies(rd("rtp.body")), "clips": clips([("Markiplier", rd("yt_mark.body").decode()), ("Northernlion", rd("yt_nl.body").decode())]),
                "local": local(rd("bcc.body").decode("utf-8", "replace")), "by": clean(cfg.get("localBy", "LOCAL"), 13), "lines": lines(rd("cta.body"))}
+        doc.update({"world": heads(rd("world.body").decode("utf-8", "replace"), 10), "wby": "NPR", "planet": list(dict.fromkeys(x for pair in zip(heads(rd("env.body").decode("utf-8", "replace"), 5), heads(rd("clim.body").decode("utf-8", "replace"), 5)) for x in pair))[:8],
+                    "lake": dict(harbor(rd("chii.body")), days=nearshore(json.loads(rd("nsh.json"))["productText"]), w=38.3, lv=578.64)})   # the water temperature and level here are stand-ins: the gauge could not be read when the sample was saved
         sys.stdout.write(cpp(doc))
     else:
         print(json.dumps(build(cfg), indent=1))

@@ -1,32 +1,61 @@
-# Headlines (NPR), planes (adsb.fi), movie scores, new uploads, Chicago headlines and the L lines do not let a web page on another site read them.
-# This job reads them every few minutes and leaves them in live.json on the branch "data", where the page picks them up.
+# Headlines (NPR), planes (adsb.fi), movie scores, new uploads, Chicago and world headlines, the L lines, the lake report and the
+# newest news bulletin do not let a web page on another site read them. This job reads them every four minutes and leaves them in
+# live.json on the branch "data", where the page picks them up.
+# GitHub's own timer never started this job, so one run keeps going for five and a half hours and then starts the next run itself.
 # It only runs while the repository is public, when these minutes are free.
+# To stop it: Actions, "Headlines and planes", the "..." menu, Disable workflow. To start it again: enable it and press "Run workflow".
 name: Headlines and planes
 on:
-  schedule:
-    - cron: "3-59/5 * * * *"
   workflow_dispatch:
+    inputs:
+      seconds:
+        description: How long this run keeps reading before it starts the next one
+        default: "19800"
+      after:
+        description: Leave empty. A run fills this in with its own number when it starts the next one
+        default: ""
+  schedule:
+    - cron: "47 */2 * * *"   # a spare start, in case the chain of runs ever breaks; it steps aside while a run is going
 permissions:
   contents: write
-concurrency:
-  group: feeds
-  cancel-in-progress: true
+  actions: write
 jobs:
   read:
     if: github.repository_visibility == 'public'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
-      - name: Read the feeds
+      - name: Step aside if another run is already reading
+        id: turn
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AFTER: ${{ inputs.after || '0' }}
         run: |
-          # the last result, so the movie list and local headlines are not read again on every run
+          # older runs of this job that are still going, not counting the one that started this run (it is about to end)
+          AFTER=${AFTER//[^0-9]/}
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/feeds.yml/runs?status=in_progress&per_page=30" --jq "[.workflow_runs[] | select(.id < ${{ github.run_id }} and .id != ${AFTER:-0})] | length" || echo 0)
+          echo "others=${n:-0}" >> "$GITHUB_OUTPUT"; echo "older runs still going: ${n:-0}"
+      - name: Read the feeds, again and again
+        if: steps.turn.outputs.others == '0'
+        env:
+          SECONDS_TO_RUN: ${{ inputs.seconds || '19800' }}
+        run: |
+          LEFT=${SECONDS_TO_RUN//[^0-9]/}; end=$(( $(date +%s) + ${LEFT:-19800} ))
+          # the last result, so the movie list and the headlines that change slowly are not read again on every round
           git fetch -q --depth 1 origin data && git show FETCH_HEAD:live.json > last.json || echo '{}' > last.json
-          python3 relay/snap.py live.json relay/urls.json last.json
-      - name: Leave them on the data branch
-        run: |
-          mkdir fresh && cp live.json fresh/ && cd fresh
-          git init -q -b data
-          git add live.json
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Latest headlines and planes"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data
+          while :; do
+            if python3 relay/snap.py live.json relay/urls.json last.json; then
+              cp live.json last.json
+              rm -rf fresh && mkdir fresh && cp live.json fresh/ && ( cd fresh && git init -q -b data && git add live.json \
+                && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Latest feeds" \
+                && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data ) || echo "this round could not be saved"
+            else echo "this round read nothing"; fi
+            [ $(( $(date +%s) + 240 )) -ge $end ] && break
+            sleep 240
+          done
+      - name: Start the next run
+        if: steps.turn.outputs.others == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/feeds.yml/dispatches" -f ref=main -f "inputs[after]=${{ github.run_id }}"
