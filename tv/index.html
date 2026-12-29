@@ -30,7 +30,7 @@ h1{font-size:2.2vw;line-height:1.1;margin:0 0 .4vw}#sub{font-weight:400;font-siz
 </style></head><body>
 <iframe id="f" title="The mini display" allow="autoplay; fullscreen; screen-wake-lock"></iframe>
 <button id="opt" hidden>Options</button>
-<div id="hint" role="status" hidden>Press OK for options. Left and Right change the screen.</div>
+<div id="hint" role="status" hidden>Press OK for options. Left and Right change the mode.</div>
 <div id="toast" role="status" hidden></div>
 <div id="menu" role="dialog" aria-label="Options" hidden><h1 id="head"></h1><p id="sub"></p><div id="list"></div><div id="grid"></div><p id="keys"></p></div>
 <video id="awake" muted playsinline></video>
@@ -54,9 +54,9 @@ var say=function(t,ms){var e=$('toast');e.textContent=t;e.hidden=false;$('hint')
 // ---- the page inside
 var start=function(){ready=false;doc=null;f.src='../index.html'};
 f.addEventListener('load',function(){try{doc=f.contentDocument}catch(e){doc=null}if(!doc||!doc.body)return;ready=false;
- var s=doc.createElement('style');s.textContent='body.fill.idle,body.fill.idle *{cursor:none!important}';doc.head.appendChild(s);
+ var s=doc.createElement('style');s.textContent='body.fill.idle,body.fill.idle *{cursor:none!important}'+(SAVER?'#out{display:none!important}':'');doc.head.appendChild(s);
  var w=f.contentWindow;w.addEventListener('keydown',onKey,true);w.addEventListener('pointermove',stir,true);w.addEventListener('pointerdown',stir,true);
- var tries=0,wait=setInterval(function(){var v=I('ver');if(v&&v.textContent){clearInterval(wait);ready=true;if(!filled())click('fill');sound();if(!SAVER&&!view){$('hint').hidden=false;later('hint',9000,function(){$('hint').hidden=true})}}
+ var tries=0,wait=setInterval(function(){var v=I('ver');if(v&&v.textContent){clearInterval(wait);ready=true;if(!filled())click('fill');doc.body.classList.add('idle');sound();if(!SAVER&&!view){$('hint').hidden=false;later('hint',9000,function(){$('hint').hidden=true})}}
   else if(++tries>160){clearInterval(wait);start()}},250)});  // forty seconds without a picture: load it again
 // Sound has to be asked for again each time the page loads. A browser wants a key press first; the TV app does not.
 var sound=function(){if(!wantSound||!ready)return;if(!APP&&!(navigator.userActivation&&navigator.userActivation.hasBeenActive))return;wantSound=false;if(!pressed(I('snd')))click('snd')};
