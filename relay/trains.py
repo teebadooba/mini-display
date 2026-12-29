@@ -8,8 +8,10 @@
   {"at": seconds since 1970 when read,
    "tr": [[line, run, destination, lat, lon, 0 moving / 1 delayed, [station, minutes, station, minutes, ...]], ...]   line: R B G T(brown) P V(pink) O Y
    "op": [{"id", "n": name, "l": "G"/"B", "e": [[arrives at (seconds since 1970), 0 live / 1 timetable], ...] toward the city, "w": [...] toward Harlem/Lake or Forest Park}],
-   "mt": Metra trains from Metra's timetable, shaped like "tr" but with no position: the list starts with the station the train last left (see metra.py)}
-The last entry of "op" is Metra's Oak Park station ("l": "M"), all from the timetable.
+   "mt": Metra trains, shaped like "tr" but with no position: the list starts with the station the train last left. A train Metra's live feed knows
+         about has an eighth value, its minutes late; the others run on the timetable (see metra.py),
+   "ml": when Metra's live feed was made (only there when it was read: it needs the key in METRA_KEY)}
+The last entry of "op" is Metra's Oak Park station ("l": "M"); its live times carry a third value, minutes late.
 
 The source is the feed behind the CTA's own train map. It does not let a web page on another site read it, which is why this copy exists.
 Trains that have not left Harlem/Lake or Forest Park yet are not in it, so those come from the timetable (oakpark-sched.json, made from the CTA's
@@ -82,8 +84,14 @@ def read(sched, mt=None):
     now = int(time.time())
     doc = {"at": now, "tr": tr, "op": oakpark(tr, now, sched)}
     if mt:
-        try: doc["mt"] = mt.trains(now); doc["op"].append(mt.oakpark(now))
-        except Exception as x: print("metra: skipped (%s)" % x)
+        try:
+            lv = metra.live(os.environ.get("METRA_KEY", "").strip())
+            if lv and abs(now - lv.at) < 300: doc["ml"] = lv.at
+            doc["mt"] = mt.trains(now, lv); doc["op"].append(mt.oakpark(now, lv))
+        except Exception as x:
+            print("metra: live feed skipped (%s)" % x); doc.pop("ml", None)
+            try: doc["mt"] = mt.trains(now); doc["op"] = doc["op"][:len(OP)] + [mt.oakpark(now)]
+            except Exception as y: print("metra: skipped (%s)" % y)
     return doc
 
 def main():
@@ -104,7 +112,7 @@ def main():
                 for f in ("%02d.json" % (doc["at"] // 60 % 60), "now.json"): open(os.path.join(d, f), "w").write(s)
                 git("add", "-A"); git("commit", "-q", "--amend", "-m", "Latest trains")
                 r = git("push", "-q", "-f", "origin", "HEAD:trains")
-                print(time.strftime("%H:%M:%S"), len(doc["tr"]), "trains", "pushed" if r.returncode == 0 else "push failed: " + r.stderr.strip()[:200], flush=True)
+                print(time.strftime("%H:%M:%S"), len(doc["tr"]), "trains,", len(doc.get("mt", [])), "Metra" + (" live" if "ml" in doc else ""), "pushed" if r.returncode == 0 else "push failed: " + r.stderr.strip()[:200], flush=True)
             else: print(time.strftime("%H:%M:%S"), "no answer", flush=True)
         except Exception as x: print(time.strftime("%H:%M:%S"), "skipped a minute (%s)" % x, flush=True)
         time.sleep(max(5, 60 - time.time() % 60 + 2))   # just after the top of each minute

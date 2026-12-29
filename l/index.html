@@ -52,7 +52,7 @@ header button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .mrow .go{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
 .mrow .go span{font-size:12px;color:var(--soft)}
 .mrow .go i{margin:0}
-body.nometra .strip[data-line=M]{display:none}
+body.nometra .strip[data-line=M],body.nometra .mnote{display:none}
 .btns{display:flex;flex-direction:column;gap:6px}
 .track{position:relative;height:34px;background:#0f182a}
 .track canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -103,7 +103,7 @@ body.nometra .strip[data-line=M]{display:none}
 <script src="metra.js?v=1"></script>
 <script>
 'use strict';
-const BUILD=3;
+const BUILD=4;
 const $=s=>document.querySelector(s), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const COL={};for(const k of 'RBGTPVOY')COL[k]=css('--'+k);
 const LANE={R:0,B:0,G:0,Y:0,T:1,P:2,V:-1,O:-2};
@@ -181,12 +181,12 @@ function paint(v){const g=v.el.querySelectorAll('canvas')[0].getContext('2d'),k=
 }
 
 /* ---------- trains: each one gets a plan from the feed (where it was, and when it reaches each next stop) and is moved along it ---------- */
-const trains=new Map(),rings=[],told=new Map();let feedAt=0,op=[],sound=localStorage.getItem('l.snd')||'off',ac=null;
+const trains=new Map(),rings=[],told=new Map();let feedAt=0,metAt=0,op=[],sound=localStorage.getItem('l.snd')||'off',ac=null;
 function makePlan(t,at){const[L,run,dest,lat,lon,late,pr]=t,p0=M(lat,lon),stops=[];
-  if(!lat){   // from the timetable: the list opens with the station already left and how long ago
-    for(let i=0;i<pr.length;i+=2)if(ST[pr[i]])stops.push({s:pr[i],t:at+pr[i+1]*60});if(stops.length<2||stops[0].t>at)return null;const legs=[];
+  if(!lat){   // Metra: the list opens with the station already left and how long ago. An eighth value (minutes late) means Metra's live feed placed it; without one it is the timetable
+    for(let i=0;i<pr.length;i+=2)if(ST[pr[i]])stops.push({s:pr[i],t:at+pr[i+1]*60});if(stops.length<2||(stops[0].t>at&&t[7]==null))return null;const legs=[];
     for(let i=1;i<stops.length;i++){const gap=stops[i].t-stops[i-1].t;legs.push({path:track(L,stops[i-1].s,stops[i].s),t0:stops[i-1].t+(i>1?Math.min(25,gap/4):0),t1:stops[i].t,from:stops[i-1].s,to:stops[i].s,f0:0})}
-    return{L,run,dest,late,legs,end:legs[legs.length-1].t1,key:'M'+L+run,m:1}}
+    return{L,run,dest,late:t[7],live:t[7]!=null,legs,end:legs[legs.length-1].t1,key:'M'+L+run,m:1}}
   const jit=(parseInt(run,10)||0)*37%50-25;   // the feed speaks in whole minutes; this spreads the trains over the minute so they do not all arrive at once
   for(let i=0;i<pr.length;i+=2)if(ST[pr[i]])stops.push({s:pr[i],t:at+Math.max(8,pr[i+1]*60+jit)});
   if(!stops.length)return null;for(let i=1;i<stops.length;i++)if(stops[i].t<stops[i-1].t+45)stops[i].t=stops[i-1].t+45;
@@ -198,7 +198,7 @@ const ease=f=>f*f*(3-2*f);
 function where(pl,t){const g=pl.legs;let i=0;while(i<g.length-1&&t>g[i].t1)i++;const l=g[i];
   const f=t<=l.t0?0:t>=l.t1?1:ease((t-l.t0)/(l.t1-l.t0)),q=along(l.path,f*l.path.len);
   return{x:q[0],y:q[1],dx:q[2],dy:q[3],leg:l,f:l.f0+(1-l.f0)*f,still:t<=l.t0||t>=l.t1}}
-function take(doc){if(!doc||!doc.tr||doc.at<=feedAt)return;const now=Date.now()/1e3,seen=new Set();feedAt=doc.at;op=doc.op||[];
+function take(doc){if(!doc||!doc.tr||doc.at<=feedAt)return;const now=Date.now()/1e3,seen=new Set();feedAt=doc.at;metAt=doc.ml||0;op=doc.op||[];
   for(const t of doc.tr.concat(metraOn&&doc.mt||[])){const pl=makePlan(t,doc.at);if(!pl)continue;seen.add(pl.key);const old=trains.get(pl.key);
     pl.next=0;while(pl.next<pl.legs.length&&pl.legs[pl.next].t1<=now)pl.next++;
     if(old&&old.show){pl.from={x:old.show.x,y:old.show.y,t:now};pl.born=old.born}else pl.born=now;trains.set(pl.key,pl)}
@@ -218,7 +218,7 @@ function buildStrips(){const el=$('#strips');for(const L of ['G','B']){const ids
     ids.map((id,i)=>'<div class="stop'+(i>3?' far':'')+'"><h3>'+ST[id].name+'</h3></div>').join('')+row('e','to the Loop')+row('w','to '+west)+'</div>';
   el.appendChild(sec);STRIPS.push({L,ids,sec,cv:sec.querySelector('canvas')})}
   const m=document.createElement('section');m.className='strip';m.dataset.line='M';m.innerHTML='<div class="mrow"><h2>Metra at Oak Park</h2>'+[['e','to Chicago'],['w','to Elburn']].map(d=>'<div class="go" data-id="OAKPARK" data-d="'+d[0]+'"><span>'+d[1]+'</span><b class="none">&nbsp;</b><i></i></div>').join('')+'</div>';el.appendChild(m);
-  const k=document.createElement('p');k.className='key';k.textContent='Duller times are from the timetable, not from a moving train.';el.appendChild(k)}
+  const k=document.createElement('p');k.className='key';k.innerHTML='Duller times are from the timetable, not from a moving train.'+(HASM?'<span class="mnote"> Metra data comes from Metra, which does not sponsor or endorse this page.</span>':'');el.appendChild(k)}
 function fitStrips(){for(const s of STRIPS){const r=s.cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);s.W=r.width;s.H=r.height;s.dpr=dpr;s.cv.width=Math.round(r.width*dpr);s.cv.height=Math.round(r.height*dpr);
   const box=s.sec.querySelector('.stops').getBoundingClientRect();s.x=[...s.sec.querySelectorAll('.stop')].map(e=>{const b=e.getBoundingClientRect();return b.width?b.left+b.width/2-box.left:null})}}
 function stripX(s,w){const i=s.ids.indexOf(w.leg.to),j=w.leg.from?s.ids.indexOf(w.leg.from):-1;if(i<0||s.x[i]==null)return null;
@@ -228,7 +228,7 @@ function boards(){const now=Date.now()/1e3;for(const o of op){
   for(const d of ['e','w']){const row=document.querySelector('.go[data-id="'+o.id+'"][data-d="'+d+'"]');if(!row)continue;const list=(o[d]||[]).filter(a=>a[0]>now-25),b=row.querySelector('b'),i=row.querySelector('i');
     if(!list.length||feedAt<now-1500){b.className='none';b.textContent='none yet';b.dataset.t='';i.textContent='';continue}
     const hm=a=>new Date(a*1e3).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}).replace(/ [AP]M/,'');
-    if(o.l==='M'){const left=list[0][0]-now,t=left>5940?hm(list[0][0]):fmt(left);if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t}b.className=left<45?'due':'plan';i.textContent=hm(list[0][0])+(list[1]?', then '+hm(list[1][0]):'');continue}
+    if(o.l==='M'){const left=list[0][0]-now,t=left>5940?hm(list[0][0]):fmt(left);if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t}b.className=left<45?'due':list[0][1]?'plan':'';i.textContent=hm(list[0][0])+(list[0][2]>=2?' ('+list[0][2]+' min late)':'')+(list[1]?', then '+hm(list[1][0]):'');continue}
     const left=list[0][0]-now,t=fmt(left);if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t}b.className=left<45?'due':list[0][1]?'plan':'';
     i.textContent=list.length>1?'then '+list.slice(1,3).map(a=>Math.max(1,Math.round((a[0]-now)/60))).join(', '):''}}}
 
@@ -259,7 +259,7 @@ function frame(){const now=Date.now()/1e3;
 let tick=0;function loop(){requestAnimationFrame(loop);if(++tick&1||document.hidden)return;frame()}
 
 /* ---------- words, clock, feed ---------- */
-function say(){const now=Date.now()/1e3,el=$('#say'),all=[...trains.values()].filter(p=>!p.gone),n=all.filter(p=>!p.m).length,nm=all.length-n,age=now-feedAt,met=nm?', '+nm+' on Metra':'',mt=nm?' Metra runs on its timetable.':'';
+function say(){const now=Date.now()/1e3,el=$('#say'),all=[...trains.values()].filter(p=>!p.gone),n=all.filter(p=>!p.m).length,nm=all.length-n,age=now-feedAt,met=nm?', '+nm+' on Metra':'',hm=a=>new Date(a*1e3).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}),mt=!nm?'':metAt?' Metra data last updated '+hm(metAt)+'.':' Metra runs on its timetable.';
   const at=new Date(feedAt*1e3).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'});
   el.classList.toggle('late',feedAt>0&&age>420);
   if(!feedAt){if(!FEED)el.innerHTML='<b>No train feed here</b>Open this page from its web address.';return}
