@@ -36,14 +36,16 @@ ol{margin:10px 0 0;padding-left:22px;max-width:62ch}li{margin-top:6px}
 body.fill{overflow:hidden}body.fill #screen{position:fixed;inset:0;margin:auto;width:min(100vw,100dvh);height:min(100vw,100dvh);z-index:9;border-radius:0}body.fill::before{content:"";position:fixed;inset:0;background:#000;z-index:8}
 body.fill .age{position:fixed;left:10px;bottom:8px;margin:0;z-index:10;color:#8a8a94;font-size:12px;text-align:left;max-width:calc((100vw - min(100vw,100dvh))/2 - 20px);min-width:150px;text-shadow:0 0 4px #000}body.fill .age.old{color:#ffb454}
 #out{display:none;position:fixed;right:12px;top:12px;z-index:10;background:#222c;color:#fff;border-color:#fff5}body.fill #out{display:block}body.fill.idle #out{opacity:0}
-@media(max-width:640px){.top,.two{grid-template-columns:minmax(0,1fr)}.unit{width:min(100%,420px)}.modes button{font-size:13px}}
+@media(max-width:640px){.top,.two{grid-template-columns:minmax(0,1fr)}.unit{width:min(100%,420px)}.modes button{font-size:13px}
+body:not(.fill) .unit:not(.real){position:sticky;top:0;z-index:5;width:auto;justify-self:stretch;margin:0 calc(-1*max(5vw,16px));padding:8px 0 6px;background:var(--bg);box-shadow:0 6px 10px -8px #0006}
+body:not(.fill) .unit:not(.real) .shell{width:min(62vw,44dvh,300px);margin:auto;padding:5%}body:not(.fill) .unit:not(.real) .foot{display:none}body:not(.fill) .unit:not(.real) .age{margin-top:6px;font-size:12px;line-height:1.3}}
 </style></head><body>
 <claude-header></claude-header>
 <section class="band"><div class="in top">
 <div class="unit" id="unit"><div class="shell"><div class="glass"><canvas id="screen" width="240" height="240" role="img" aria-label="The mini display, running the chosen mode"></canvas></div></div><div class="foot"></div><p class="age" id="age" role="status"></p></div>
 <div><h1>The world on a tiny screen</h1>
 <h3>Info</h3><div class="modes" id="info"></div><h3>Art and games</h3><div class="modes" id="art"></div>
-<div class="row"><button id="prev">Previous</button><button id="next">Next</button><button id="play" aria-pressed="false">Pause</button><button id="auto" aria-pressed="true">Loop the info modes</button></div>
+<div class="row"><button id="prev">Previous</button><button id="next">Next</button><button id="play" aria-pressed="false">Pause</button><button id="auto" aria-pressed="true">Loop the modes</button><button id="arts" aria-pressed="true">Include art and games</button></div>
 <label for="time">Time of day: <span id="tlab"></span></label><input type="range" id="time" min="0" max="1439" step="1">
 <div class="row" style="margin-top:0"><button id="live" aria-pressed="true">Use the real time</button><select id="wx" aria-label="Weather"><option value="0">Clear</option><option value="1">Cloudy</option><option value="2">Rain</option><option value="3">Snow</option><option value="4">Storms</option><option value="5">Fog</option></select><button id="real" aria-pressed="false">About real size</button><button id="fill">Fill this screen</button><button id="snd" aria-pressed="false">Sound</button><button id="say" aria-pressed="false">Read new headlines aloud</button></div>
 <small id="note">The line under the screen says when the feeds were last read. A page inside Claude can't fetch from other sites by itself, so each refresh is a short Claude run that reads the feeds and hands them to this page. Until the first one arrives it plays a saved copy of the real feeds, taken Monday, December 28, 2026 at 4:49 PM Central. The clock, the day and night map and its far-off clocks are always live. The weather menu changes the sky only. Chicago is set as home. Sound plays a short chime when one of your teams scores, when rain moves in and when the top headline changes, and stays quiet from 10 PM to 7 AM. Browsers only allow sound after a tap, so tap Sound again whenever the page reloads.</small></div>
@@ -70,11 +72,11 @@ body.fill .age{position:fixed;left:10px;bottom:8px;margin:0;z-index:10;color:#8a
 </dl></div>
 </div></section>
 <button id="out">Close</button>
-<script src="modes.js"></script>
+<script src="modes.js?v=3"></script>
 <script>{
 const $=i=>document.getElementById(i),N=240,cv=$('screen'),g=cv.getContext('2d'),img=g.createImageData(N,N),px=new Uint32Array(img.data.buffer);
 const lut=new Uint32Array(65536);for(let i=0;i<65536;i++){const r=(i>>11)*255/31|0,G=(i>>5&63)*255/63|0,b=(i&31)*255/31|0;lut[i]=0xff000000|b<<16|G<<8|r}
-let M,cur=0,hr=-1,run=!matchMedia('(prefers-reduced-motion:reduce)').matches,live=true,auto=true,since=0,last=0,mins=0;
+let M,cur=0,hr=-1,run=true,live=true,auto=true,arts=true,art=0,hold=0,since=0,last=0,mins=0;const tiles=[];
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 const paint=(c,p)=>{const s=new Uint16Array(M.memory.buffer,p,N*N);for(let i=0;i<N*N;i++)px[i]=lut[s[i]];c.putImageData(img,0,0)};
 const word=(p,n=40)=>{const u=new Uint8Array(M.memory.buffer,p,Math.min(n,M.memory.buffer.byteLength-p)),e=u.indexOf(0);return new TextDecoder().decode(u.slice(0,e<0?u.length:e))};
@@ -123,22 +125,27 @@ const listen=()=>{const now={mine:M.mine_(),wet:M.wet_(),top:word(M.news_(0),100
 const fit=()=>{if(!document.body.classList.contains('fill')){cv.style.width=cv.style.height='';return}const d=devicePixelRatio||1,k=Math.max(1,Math.floor(Math.min(innerWidth,innerHeight)*d/N))/d*N;cv.style.width=cv.style.height=k+'px'};
 const dim=()=>{const h=new Date().getHours();cv.style.filter=document.body.classList.contains('fill')&&(h>=23||h<6)?'brightness(.4)':''};
 const awake=()=>{if(document.body.classList.contains('fill')&&document.visibilityState==='visible')navigator.wakeLock?.request('screen').catch(()=>{})};
-const INFO=8,LOOP=20;
-const pick=i=>{auto=false;press('auto',false);go(i)};
-const loop=t=>{requestAnimationFrame(loop);if(t-last<30)return;const dt=Math.min((t-last)/1000,.05);last=t;if(!run)return;clock();since+=dt;if(auto&&since>LOOP)go(cur<INFO?(cur+1)%INFO:0);paint(g,M.tick(dt))};
+// The loop shows each info mode for 20 seconds, then, if art and games are included, one of them for 45 seconds, a different one each round.
+// Choosing a mode by hand holds it for three minutes, then the loop carries on.
+const INFO=8,LOOP=20,ART=45,HOLD=180;
+const pick=i=>{hold=HOLD;go(i)};
+const onward=()=>{const n=M.count();if(cur>=INFO)return go(0);if(cur<INFO-1||!arts)return go((cur+1)%INFO);art=(art+1)%(n-INFO);store('art',art);go(INFO+art)};
+const loop=t=>{requestAnimationFrame(loop);if(t-last<30)return;const dt=Math.min((t-last)/1000,.05);last=t;if(!run)return;clock();since+=dt;if(hold>0)hold-=dt;else if(auto&&since>(cur<INFO?LOOP:ART))onward();paint(g,M.tick(dt));tiles[cur]?.putImageData(img,0,0)};
 const leave=()=>{document.body.classList.remove('fill');store('fill','0');fit();dim();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
 let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add('idle'),3000)};
 (async()=>{
  const bytes=Uint8Array.from(atob(MODES),c=>c.charCodeAt(0));
  const {instance}=await WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:new Proxy({},{get:()=>()=>0})});
  M=instance.exports;M._initialize?.();M.start(Date.now()&0x7fffffff);$('wx').value=M.wxnow();clock();
- for(let i=0;i<M.count();i++){const b=document.createElement('button'),c=document.createElement('canvas'),s=document.createElement('span');c.width=c.height=N;s.textContent=word(M.title(i));b.append(c,s);b.onclick=()=>pick(i);$(i<INFO?'info':'art').append(b);M.pick(i);let p;for(let k=0;k<(i===7?150:75);k++)p=M.tick(1/30);paint(c.getContext('2d'),p)}
+ for(let i=0;i<M.count();i++){const b=document.createElement('button'),c=document.createElement('canvas'),s=document.createElement('span');c.width=c.height=N;s.textContent=word(M.title(i));b.append(c,s);b.onclick=()=>pick(i);$(i<INFO?'info':'art').append(b);M.pick(i);let p;for(let k=0;k<(i===7?150:75);k++)p=M.tick(1/30);tiles[i]=c.getContext('2d');paint(tiles[i],p)}
+ art=(+(store('art')??0)||0)%(M.count()-INFO);
  press('play',!run);$('play').textContent=run?'Pause':'Play';
  go(+(store('mode2')??0)||0);requestAnimationFrame(loop);feeds();
  if(store('fill')==='1'||navigator.standalone||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches){document.body.classList.add('fill');fit();dim();wake();awake()}
  $('prev').onclick=()=>pick(cur-1);$('next').onclick=()=>pick(cur+1);
  $('play').onclick=()=>{run=!run;press('play',!run);$('play').textContent=run?'Pause':'Play'};
- $('auto').onclick=()=>{auto=!auto;since=0;press('auto',auto);if(auto&&cur>=INFO)go(0)};
+ $('auto').onclick=()=>{auto=!auto;since=0;hold=0;press('auto',auto)};
+ $('arts').onclick=()=>{arts=!arts;press('arts',arts);if(!arts&&auto&&cur>=INFO&&hold<=0)go(0)};
  const still=()=>{clock();if(!run)paint(g,M.tick(1/30))};
  $('time').oninput=e=>{live=false;mins=+e.target.value;press('live',false);still()};
  $('live').onclick=()=>{live=!live;press('live',live);still()};
