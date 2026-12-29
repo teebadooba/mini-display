@@ -5,6 +5,10 @@
 name: Live trains
 on:
   workflow_dispatch:
+    inputs:
+      seconds:
+        description: How long this run follows the trains before it starts the next one
+        default: "19800"
   schedule:
     - cron: "17 */3 * * *"   # a spare start, in case the chain of runs ever breaks; it waits its turn while a run is going
 permissions:
@@ -27,7 +31,9 @@ jobs:
           git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
           # keep the minutes already there; the first time there is nothing to keep
           git fetch -q --depth 1 origin trains && git reset -q --hard FETCH_HEAD || git commit -q --allow-empty -m "Latest trains"
-          cd .. && python3 relay/trains.py loop out 19800
+          cd .. && python3 relay/trains.py loop out "$SECONDS_TO_RUN"
+        env:
+          SECONDS_TO_RUN: ${{ inputs.seconds || '19800' }}
       - name: Start the next run
         env:
           GH_TOKEN: ${{ github.token }}
