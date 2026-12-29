@@ -93,7 +93,7 @@ header button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 <script src="geo.js?v=1"></script>
 <script>
 'use strict';
-const BUILD=1;
+const BUILD=2;
 const $=s=>document.querySelector(s), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const COL={};for(const k of 'RBGTPVOY')COL[k]=css('--'+k);
 const LANE={R:0,B:0,G:0,Y:0,T:1,P:2,V:-1,O:-2};
@@ -241,7 +241,7 @@ async function pull(){if(!FEED)return;const now=Date.now()/1e3;let best=null;
   // each minute of the hour has its own file, so a fresh one is never hidden behind a five-minute-old copy
   for(const back of [65,125,185]){const d=await get(String(Math.floor((now-back)/60)%60).padStart(2,'0')+'.json');if(d&&d.at>now-600&&(!best||d.at>best.at))best=d;if(best&&best.at>now-150)break}
   if(!best){const d=await get('now.json');if(d)best=d}
-  if(best)take(best);say()}
+  if(best)take(best);else if(!feedAt)$('#say').innerHTML='<b>The train feed is not answering</b>The page tries again every half minute.';say()}
 const SND={off:'Chimes off',oak:'Chimes: Oak Park',all:'Chimes: every stop'};
 function sndLabel(){const b=$('#snd'),live=sound!=='off'&&ac;b.textContent=sound!=='off'&&!ac?'Tap for chimes':SND[sound];b.setAttribute('aria-pressed',live?'true':'false')}
 $('#snd').onclick=()=>{if(sound!=='off'&&!ac){}else sound=sound==='off'?'oak':sound==='oak'?'all':'off';localStorage.setItem('l.snd',sound);
