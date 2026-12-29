@@ -19,7 +19,7 @@ const TEAMS = [  // l: league, a: ESPN's short names for the team, k: the score 
   {n: 'Cubs', l: 'mlb', a: ['CHC'], k: HOMER, song: 'Home run song', who: 'MURPHY', line: 'STL 2  CHC 5'},
   {n: 'White Sox', l: 'mlb', a: ['CHW', 'CWS'], k: HOMER, song: 'Home run song', who: 'RAMIREZ', line: 'DET 3  CHW 4'}];
 const FEED = {nfl: 5, nba: 6, nhl: 7, mlb: 8}, SPORT = {nfl: 'football/nfl', nhl: 'hockey/nhl', mlb: 'baseball/mlb'};
-const PICTURE = 14, PATIENCE = 4, WAITING = 3;  // seconds of picture without a video, seconds a video gets to start, celebrations that may wait
+const PICTURE = 14, PATIENCE = 6, FIRST = 12, WAITING = 3;  // seconds of picture without a video, seconds a video gets to start (in a player that is there, and in a new one), celebrations that may wait
 const GAP = 6e5;     // a game not seen for ten minutes (the network was out, the tablet slept) starts over from a new baseline: old news is not celebrated
 const SETTLE = 6e4;  // a score that went down must stay down this long to be believed: ESPN's copies are not all equally fresh
 const STALE = 3e5;   // a celebration that could not be shown for five minutes (the page was paused or hidden) is dropped
@@ -95,8 +95,9 @@ const asked = () => {
   return e < 0 ? null : new TextDecoder().decode(u.slice(0, e));
 };
 
-// ---- the video: YouTube's embedded player, exactly over its place in the picture
-let loading = null;
+// ---- the video: YouTube's embedded player, exactly over its place in the picture. One player is made the first time a song is wanted, and kept:
+// a phone or tablet lets a video start by itself only in a player that the person has started by hand once, and a player that is there starts sooner.
+let loading = null, tube = null;  // tube: {box, player, ready, want, key, refused}
 const youtube = () => loading = loading || new Promise((done, fail) => {
   if (window.YT?.Player) return done();
   if (window.YT) window.YT = undefined;  // a first try that stopped half way would make YouTube's script do nothing the second time
@@ -104,14 +105,21 @@ const youtube = () => loading = loading || new Promise((done, fail) => {
   s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { s.remove(); fail(new Error('YouTube could not be reached')) }; document.head.append(s);
 });
 const WHY = {2: 'the link is not right', 5: 'the player failed', 100: 'the video is gone or private', 101: 'its owner does not let other pages play it', 150: 'its owner does not let other pages play it', 153: 'YouTube wants the page on its real address'};
-const layout = v => {
-  const c = api.screen, r = c.getBoundingClientRect(), x = r.width / c.width, y = r.height / c.height;  // one dot, across and down
+const REFUSED = 'this browser wants the first video started by hand: press Try it and tap the video once';
+const layout = () => {
+  const c = api.screen, r = c.getBoundingClientRect(), x = r.width / c.width, y = r.height / c.height, b = tube.box;  // one dot, across and down
   const at = [r.left + 20 * x, r.top + 100 * y, 200 * x, 112 * y].map(n => n.toFixed(2) + 'px'), key = at.join();
-  if (v.key !== key) { v.key = key; [v.box.style.left, v.box.style.top, v.box.style.width, v.box.style.height] = at }
+  if (tube.key !== key) { tube.key = key; [b.style.left, b.style.top, b.style.width, b.style.height] = at }
 };
+const show = yes => {  // the waiting player stays in the page, unseen and silent
+  if (!tube) return; const b = tube.box;
+  b.id = yes ? 'cheervideo' : 'cheeridle'; b.style.opacity = yes ? 1 : 0; b.style.pointerEvents = yes ? 'auto' : 'none';
+  if (yes) layout(); else try { tube.player?.stopVideo?.() } catch {}
+};
+const scrap = () => { const t = tube; tube = null; if (!t) return; try { t.player?.destroy?.() } catch {} t.box.remove() };
 const unvideo = safe(a => {
   const v = a.video; a.video = null; if (!v) return;
-  clearTimeout(v.timer); try { v.player?.destroy() } catch {} v.box.remove();
+  clearTimeout(v.timer); show(false);
 });
 const giveUp = (a, why) => {  // no video after all: the picture fills its middle, and the tune plays
   if (a !== active || !a.video) return;
@@ -120,23 +128,49 @@ const giveUp = (a, why) => {  // no video after all: the picture fills its middl
   if (a.tune) play(a.tune);
   clearTimeout(a.timer); a.timer = setTimeout(() => finish(a), PICTURE * 1e3);
 };
+const slow = (a, refused) => {  // the video has not started
+  const v = a.video; if (a !== active || !v || v.on) return;
+  if (a.trial && tube) {  // "Try it": the player stays up, so that it can be started by hand, which is what a phone or tablet asks for once
+    if (!tube.ready) { v.timer = setTimeout(() => slow(a), 2000); return }
+    if (!v.asked) { v.asked = true; say('Tap the play button on the video once. After that the songs should start by themselves, until this page is loaded again.') }
+    return;
+  }
+  if (tube?.ready) tube.refused = true;  // no use waiting next time: until a tap in "Try it", scores get the tune at once
+  giveUp(a, refused || tube?.ready ? REFUSED : 'it had not started after ' + FIRST + ' seconds');
+};
+const began = safe(e => {  // the player says what it is doing; it only matters to the celebration that is showing it
+  const a = active, v = a?.video; if (!v) return;
+  if (e.data === 1 && !v.on) {
+    v.on = true; tube.refused = false; clearTimeout(v.timer); say('');
+    if (v.asked) { M.cheer_(clip(a.t) + 2); clearTimeout(a.timer); a.timer = setTimeout(() => finish(a), (clip(a.t) + 5) * 1e3) }  // started late, by hand: the picture starts over with it
+    v.timer = setTimeout(() => finish(a), clip(a.t) * 1e3);
+  } else if (e.data === 0 && v.on) finish(a);  // a video shorter than its clip
+});
 const video = (a, want) => {
-  const box = document.createElement('div'), spot = document.createElement('div'), v = a.video = {box, player: null, on: false};
-  box.id = 'cheervideo'; box.style.cssText = 'position:fixed;z-index:9;overflow:hidden;background:#000'; box.append(spot); layout(v); document.body.append(box);
-  v.timer = setTimeout(() => giveUp(a, 'it had not started after ' + PATIENCE + ' seconds'), PATIENCE * 1e3);
-  const mine = f => safe(e => { if (a === active && a.video === v) f(e) });
-  youtube().then(mine(() => {
-    v.player = new YT.Player(spot, {width: '100%', height: '100%', videoId: want.id,
+  const v = a.video = {on: false, asked: false, timer: 0};
+  if (tube) {
+    show(true); v.timer = setTimeout(() => slow(a), (tube.ready ? PATIENCE : FIRST) * 1e3);
+    if (tube.ready) tube.player.loadVideoById({videoId: want.id, startSeconds: want.at}); else tube.want = want;
+    return;
+  }
+  const box = document.createElement('div'), spot = document.createElement('div'), mine = tube = {box, player: null, ready: false, want: null, key: '', refused: false};
+  box.style.cssText = 'position:fixed;z-index:9;overflow:hidden;background:#000'; box.append(spot); document.body.append(box); show(true);
+  v.timer = setTimeout(() => slow(a), FIRST * 1e3);
+  youtube().then(safe(() => {
+    if (tube !== mine) return;
+    mine.player = new YT.Player(spot, {width: '100%', height: '100%', videoId: want.id,
       playerVars: {autoplay: 1, start: want.at, controls: 0, playsinline: 1, rel: 0, ...(/^http/.test(location.protocol) ? {origin: location.origin} : {})},
       events: {
-        onReady: mine(e => e.target.playVideo()),
-        onStateChange: mine(e => {
-          if (e.data === 1 && !v.on) { v.on = true; clearTimeout(v.timer); v.timer = setTimeout(() => finish(a), clip(a.t) * 1e3); say('') }
-          else if (e.data === 0 && v.on) finish(a);  // a video shorter than its clip
+        onReady: safe(e => {
+          if (tube !== mine) return; mine.ready = true; const w = mine.want, now = active?.video; mine.want = null;
+          if (!now) return show(false);  // the celebration it was made for is over
+          clearTimeout(now.timer); now.timer = setTimeout(() => slow(active), PATIENCE * 1e3);
+          if (w) e.target.loadVideoById({videoId: w.id, startSeconds: w.at}); else e.target.playVideo();
         }),
-        onError: mine(e => giveUp(a, WHY[e.data] || 'error ' + e.data)),
-        onAutoplayBlocked: mine(() => giveUp(a, 'this browser does not let a video start by itself'))}});
-  })).catch(e => { loading = null; giveUp(a, e.message) });
+        onStateChange: began,
+        onError: safe(e => { if (active?.video) giveUp(active, WHY[e.data] || 'error ' + e.data) }),
+        onAutoplayBlocked: safe(() => { if (active?.video) slow(active, true) })}});
+  })).catch(safe(e => { loading = null; if (tube === mine) scrap(); if (active?.video) giveUp(active, e.message) }));
 };
 
 // ---- celebrating: one at a time, a few may wait. Waiting ones start from frame(), so nothing starts while the picture stands still.
@@ -148,7 +182,9 @@ const finish = safe(a => {
 });
 const awakeHours = () => new Date().getHours() >= 7;  // seven in the morning to midnight
 const start = safe(a => {
-  const loud = sound() && (a.trial || awakeHours()), want = loud ? parse(link(a.t, a.k)) : null, secs = want ? clip(a.t) + 2 : PICTURE;
+  const loud = sound() && (a.trial || awakeHours()), wish = loud ? parse(link(a.t, a.k)) : null, held = wish && tube?.refused && !a.trial;
+  const want = held ? null : wish, secs = want ? clip(a.t) + 2 : PICTURE;  // held: this browser has refused to start a video by itself, so the tune at once
+  if (held) say('The video did not play (' + REFUSED + '), so this was the tune instead.');
   a.v = want ? 1 : 0; a.mute = !loud; M.tune_(); if (!feed(a)) return;
   active = a; tuneText = null; M.cheer_(secs);
   a.timer = setTimeout(() => finish(a), (secs + 3) * 1e3);  // the picture ends by itself; this is for a page too slow, or paused, to get there
@@ -160,7 +196,7 @@ const frame = safe(() => {
   const a = active; if (!M.cheering_()) return finish(a);
   if (!a.mute && !sound()) { a.mute = true; hush(); if (a.video) { unvideo(a); a.v = 0; feed(a) } }  // Sound was switched off half way
   if (!a.tune && (a.tune = asked()) && !a.video && !a.mute) play(a.tune);
-  if (a.video) layout(a.video);
+  if (a.video && tube) layout();
 });
 const push = a => {
   if (!on || !M) return; a.at = Date.now();
@@ -243,7 +279,7 @@ const settings = box => {
   const style = make('style', {textContent: '#cheervideo iframe{display:block;border:0}#cheers fieldset{border:2px solid var(--line);border-radius:12px;margin:10px 0 0;padding:4px 12px 12px}#cheers legend{font-weight:600;padding:0 6px}#cheers label{margin-top:8px;font-size:14px}#cheers input{display:block;width:100%;font:inherit;font-size:16px;font-weight:400;color:inherit;min-height:44px;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:6px 12px}#cheers input[type=number]{width:110px}#cheers input[aria-invalid=true]{border-color:var(--hot)}#cheers .row{align-items:end;margin-top:0}#cheers button:disabled{opacity:.5;cursor:default}'});
   const sw = make('button', {textContent: 'Celebrate scores and wins'}), hint = make('p', {className: 'hint'}), news = make('p', {className: 'hint'}), tries = [], turn = {};
   news.setAttribute('role', 'status'); say = t => { news.textContent = t };
-  hint.textContent = 'When the Bears score a touchdown, the Blackhawks a goal, or the Cubs or White Sox hit a home run, and when any of them or the Bulls win, the picture stops for a celebration. With Sound on, the team\'s song plays over it in a YouTube player from 7 AM to midnight. Paste a YouTube link for each; a start time in the link counts. With no link, or when a video will not start, a short tune plays instead.';
+  hint.textContent = 'When the Bears score a touchdown, the Blackhawks a goal, or the Cubs or White Sox hit a home run, and when any of them or the Bulls win, the picture stops for a celebration. With Sound on, the team\'s song plays over it in a YouTube player from 7 AM to midnight. Paste a YouTube link for each; a start time in the link counts. With no link, or when a video will not start, a short tune plays instead. An iPhone or iPad wants the first video after the page loads started by hand: press Try it and tap the play button on the video once, and later songs should start by themselves.';
   const press = () => { sw.setAttribute('aria-pressed', on); tries.forEach(b => b.disabled = !on) };
   sw.onclick = safe(() => { on = !on; store('cheer', on ? '1' : '0'); press(); say(''); if (!on) stop() });
   const keep = (t, f, v) => { saved[t] = {...saved[t], [f]: v}; store('cheers', JSON.stringify(saved)) };
