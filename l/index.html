@@ -53,7 +53,7 @@ header button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .mrow .go{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
 .mrow .go span{font-size:12px;color:var(--soft)}
 .mrow .go i{margin:0}
-body.nometra .strip[data-line=M],body.nometra .lg-m,body.noroads .strip[data-line=D],body.noroads .lg-r{display:none}
+body.nol .strip[data-line=G],body.nol .strip[data-line=B],body.nol .lg-l,body.nometra .strip[data-line=M],body.nometra .lg-m,body.noroads .strip[data-line=D],body.noroads .lg-r{display:none}
 .strip[data-line=D] h2{background:#c9d2e3}
 .mrow .go u{text-decoration:none;font-size:12px;color:var(--faint)}
 #legend{position:absolute;right:8px;top:8px;z-index:1;list-style:none;padding:0;font-size:10.5px;line-height:1.7;color:var(--soft);text-align:left;pointer-events:none}
@@ -107,11 +107,11 @@ body.nometra .strip[data-line=M],body.nometra .lg-m,body.noroads .strip[data-lin
 <body>
 <div id="board">
   <div class="view" id="map" role="img" aria-label="Map of the Chicago L with every train shown where it is now"><canvas></canvas><canvas></canvas>
-    <ul id="legend" aria-hidden="true"><li><i class="dot"></i>L train</li><li class="lg-m"><i class="sq"></i>Metra train</li><li class="lg-m"><i class="sq late"></i>Metra, late</li><li class="lg-r"><i class="bar" style="background:#e3c93f"></i>Slowing</li><li class="lg-r"><i class="bar" style="background:#ff8a1f"></i>Slow</li><li class="lg-r"><i class="bar" style="background:#ff2d3d"></i>Jammed</li></ul></div>
+    <ul id="legend" aria-hidden="true"><li class="lg-l"><i class="dot"></i>L train</li><li class="lg-m"><i class="sq"></i>Metra train</li><li class="lg-m"><i class="sq late"></i>Metra, late</li><li class="lg-r"><i class="bar" style="background:#e3c93f"></i>Slowing</li><li class="lg-r"><i class="bar" style="background:#ff8a1f"></i>Slow</li><li class="lg-r"><i class="bar" style="background:#ff2d3d"></i>Jammed</li></ul></div>
   <header>
     <div id="clock"></div>
     <p id="say" aria-live="polite"><b>Finding the trains</b>One moment.</p>
-    <div class="btns"><button id="rds" aria-pressed="true">Traffic on</button><button id="met" aria-pressed="true">Metra on</button><button id="snd" aria-pressed="false">Chimes off</button></div>
+    <div class="btns"><button id="cta" aria-pressed="true">L on</button><button id="met" aria-pressed="true">Metra on</button><button id="rds" aria-pressed="true">Traffic on</button><button id="snd" aria-pressed="false">Chimes off</button></div>
   </header>
   <div id="strips"></div>
   <div class="view" id="loop" role="img" aria-label="Close-up of the Loop"><h2>The Loop</h2><canvas></canvas><canvas></canvas></div>
@@ -120,7 +120,7 @@ body.nometra .strip[data-line=M],body.nometra .lg-m,body.noroads .strip[data-lin
 <script src="metra.js?v=1"></script>
 <script>
 'use strict';
-const BUILD=6;
+const BUILD=7;
 const $=s=>document.querySelector(s), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const COL={};for(const k of 'RBGTPVOY')COL[k]=css('--'+k);
 const LANE={R:0,B:0,G:0,Y:0,T:1,P:2,V:-1,O:-2};
@@ -159,7 +159,7 @@ const NEAR={'40380':['Clark/Lake',0,-1],'41700':['Washington/Wabash',1,0],'40680
   '40460':['Merchandise Mart',-1,0],'41160':['Clinton',0,-1],'40430':['Clinton',0,1],'41490':['Harrison',1,0],'40330':['Grand',1,0],'41510':['Morgan',0,-1],'40350':['UIC-Halsted',0,1]};
 const OAK=['40020','41350','40610','41260','40390','40980','40180','40010'],OAKSET=new Set(OAK.concat('OAKPARK'));
 const MNEAR={OTC:['Ogilvie',0,1.9],CUS:['Union Station',0,1.9],MILLENNIUM:['Millennium',1,-1.2]};
-let metraOn=localStorage.getItem('l.metra')!=='off'&&HASM;
+let metraOn=localStorage.getItem('l.metra')!=='off'&&HASM,lOn=localStorage.getItem('l.cta')!=='off';   // each layer has its own switch, remembered on this device
 /* expressways: shapes come once from the feed (roads.json), then a letter per piece says how busy it is. Each direction is drawn as half of one band, on its own side */
 let roadsOn=localStorage.getItem('l.roads')!=='off',ROADS=null,roadV='',roadLv='',roadAt=0,roadBusy=false,drive=null;
 function unline(s){const out=[];let i=0,la=0,lo=0;while(i<s.length){for(let k=0;k<2;k++){let r=0,sh=0,b;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);const d=r&1?~(r>>1):r>>1;if(k)lo+=d;else la+=d}out.push(M(la/1e5,lo/1e5))}return out}
@@ -198,7 +198,7 @@ function paint(v){const g=v.el.querySelectorAll('canvas')[0].getContext('2d'),k=
     road('#93a1bd',(v.grid?3.1:5.4)*k);road(css('--night'),(v.grid?1.2:2.2)*k);
     g.fillStyle='#c3cce0';const r=(v.grid?1.5:3)*k,seen={};for(const key in v.at){const q=v.at[key],u=Math.round(q[0])+','+Math.round(q[1]);if(seen[u])continue;seen[u]=1;g.fillRect(q[0]-r,q[1]-r,r*2,r*2)}}
   const mat=v.at;v.at={};
-  for(const L of 'YOVPTGBR'){g.strokeStyle=COL[L];g.lineWidth=v.w*k;g.beginPath();
+  for(const L of lOn?'YOVPTGBR':''){g.strokeStyle=COL[L];g.lineWidth=v.w*k;g.beginPath();
     for(const key in SEG){const s=SEG[key];if(s.L!==L||s.back||s.tmp||s.pts.length<2)continue;const u=L+(s.a<s.b?s.a+s.b:s.b+s.a);if(done[u])continue;done[u]=1;const p=s.pts;
       for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],q=laneXY(v,L,p[i][0],p[i][1],b[0]-a[0],b[1]-a[1]);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);
         if(!i)v.at[L+s.a]=v.at[L+s.a]||q;if(i===p.length-1)v.at[L+s.b]=v.at[L+s.b]||q}}
@@ -207,10 +207,10 @@ function paint(v){const g=v.el.querySelectorAll('canvas')[0].getContext('2d'),k=
   Object.assign(v.at,mat);
   g.font='600 '+Math.round((v.names?12:11.5)*k)+'px '+css('--sans');g.lineWidth=3.5;g.strokeStyle=css('--night');g.fillStyle=v.names?css('--soft'):css('--paper');
   const label=(t,x,y,al)=>{g.textAlign=al;g.strokeText(t,x,y);g.fillText(t,x,y)};
-  if(v.terms)for(const id in TERM){const[t,h,up]=TERM[id],p=ST[id].p;label(t,v.X(p[0])+(h>0?8:h<0?-8:0)*k,v.Y(p[1])+(up?up*(up>0?17:-9):4)*k,h>0?'left':h<0?'right':'center')}
+  if(v.terms&&lOn)for(const id in TERM){const[t,h,up]=TERM[id],p=ST[id].p;label(t,v.X(p[0])+(h>0?8:h<0?-8:0)*k,v.Y(p[1])+(up?up*(up>0?17:-9):4)*k,h>0?'left':h<0?'right':'center')}
   if(v.grid&&metraOn)metraNames(v,g,label);
   if(v.names&&metraOn){g.fillStyle='#c3cce0';for(const id in MNEAR){if(!ST[id])continue;const[t,ax,ay]=MNEAR[id],p=ST[id].p;label(t,v.X(p[0])+ax*9*k,v.Y(p[1])+(ay?ay*9*k:4*k),ax>0?'left':ax<0?'right':'center')}g.fillStyle=css('--soft')}
-  if(v.names)for(const id in NEAR){const[t,ax,ay]=NEAR[id],p=ST[id].p,far=(2.9*v.lane+4)*k;label(t,v.X(p[0])+ax*far,v.Y(p[1])+(ay?ay*far+(ay>0?9*k:0):4*k),ax>0?'left':ax<0?'right':'center')}
+  if(v.names&&lOn)for(const id in NEAR){const[t,ax,ay]=NEAR[id],p=ST[id].p,far=(2.9*v.lane+4)*k;label(t,v.X(p[0])+ax*far,v.Y(p[1])+(ay?ay*far+(ay>0?9*k:0):4*k),ax>0?'left':ax<0?'right':'center')}
 }
 
 /* ---------- trains: each one gets a plan from the feed (where it was, and when it reaches each next stop) and is moved along it ---------- */
@@ -233,7 +233,7 @@ function where(pl,t){const g=pl.legs;let i=0;while(i<g.length-1&&t>g[i].t1)i++;c
   return{x:q[0],y:q[1],dx:q[2],dy:q[3],leg:l,f:l.f0+(1-l.f0)*f,still:t<=l.t0||t>=l.t1}}
 function take(doc){if(!doc||!doc.tr||doc.at<=feedAt)return;const now=Date.now()/1e3,seen=new Set();feedAt=doc.at;metAt=doc.ml||0;op=doc.op||[];drive=doc.dr||null;
   if(doc.rd){if(doc.rd.v!==roadV)loadRoads(doc.rd.v);if(doc.rd.l!==roadLv||doc.rd.at!==roadAt){roadLv=doc.rd.l;roadAt=doc.rd.at;VIEWS.forEach(paint)}}else if(roadAt&&doc.at-roadAt>1200){roadLv='';roadAt=0;VIEWS.forEach(paint)}
-  for(const t of doc.tr.concat(metraOn&&doc.mt||[])){const pl=makePlan(t,doc.at);if(!pl)continue;seen.add(pl.key);const old=trains.get(pl.key);
+  for(const t of (lOn?doc.tr:[]).concat(metraOn&&doc.mt||[])){const pl=makePlan(t,doc.at);if(!pl)continue;seen.add(pl.key);const old=trains.get(pl.key);
     pl.next=0;while(pl.next<pl.legs.length&&pl.legs[pl.next].t1<=now)pl.next++;
     if(old&&old.show){pl.from={x:old.show.x,y:old.show.y,t:now};pl.born=old.born}else pl.born=now;trains.set(pl.key,pl)}
   for(const[k,pl]of trains)if(!seen.has(k)&&!pl.gone)pl.gone=now;
@@ -311,8 +311,9 @@ function say(){const now=Date.now()/1e3,el=$('#say'),all=[...trains.values()].fi
   el.classList.toggle('late',feedAt>0&&age>420);
   if(!feedAt){if(!FEED)el.innerHTML='<b>No train feed here</b>Open this page from its web address.';return}
   if(age>1500)el.innerHTML='<b>No fresh train positions</b>The last ones came at '+at+'. The page keeps trying every half minute.';
-  else if(age>420)el.innerHTML='<b>'+n+' trains, running behind</b>Positions are from '+at+' and carried forward on the predicted times.';
-  else el.innerHTML='<b>'+n+' trains on the L'+met+'</b>L read at '+at+(nm?metAt?', Metra updated '+hm(metAt):', Metra on its timetable':'')+(roadsOn&&roadAt?', roads at '+hm(roadAt):'')+'.'}
+  else if(age>420)el.innerHTML='<b>'+all.length+' trains, running behind</b>Positions are from '+at+' and carried forward on the predicted times.';
+  else{const read=[];if(lOn)read.push('L read at '+at);if(metraOn&&HASM)read.push(metAt?'Metra updated '+hm(metAt,!lOn):'Metra on its timetable');if(roadsOn&&roadAt)read.push((read.length?'roads at ':'Roads read at ')+hm(roadAt,!read.length));
+    el.innerHTML='<b>'+(lOn?n+' trains on the L'+met:metraOn&&HASM?nm+' trains on Metra':roadsOn?'Traffic only':'Every layer is off')+'</b>'+(read.length?read.join(', ')+'.':'Use the buttons to bring one back.')}}
 function clock(){const p=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}).split(' ');$('#clock').innerHTML=p[0]+'<small>'+(p[1]||'')+'</small>'}
 const Q=new URLSearchParams(location.search),host=location.hostname,repo=location.pathname.split('/')[1];
 const FEED=Q.get('feed')||(host.endsWith('.github.io')&&repo?'https://raw.githubusercontent.com/'+host.split('.')[0]+'/'+repo+'/trains/':'');
@@ -325,8 +326,10 @@ async function pull(){if(!FEED)return;const now=Date.now()/1e3;let best=null;
 const SND={off:'Chimes off',oak:'Chimes: Oak Park',all:'Chimes: every stop'};
 function sndLabel(){const b=$('#snd'),live=sound!=='off'&&ac;b.textContent=sound!=='off'&&!ac?'Tap for chimes':SND[sound];b.setAttribute('aria-pressed',live?'true':'false')}
 function metLabel(){const b=$('#met');b.textContent=metraOn?'Metra on':'Metra off';b.setAttribute('aria-pressed',metraOn?'true':'false');document.body.classList.toggle('nometra',!metraOn);b.hidden=!HASM}
+function ctaLabel(){const b=$('#cta');b.textContent=lOn?'L on':'L off';b.setAttribute('aria-pressed',lOn?'true':'false');document.body.classList.toggle('nol',!lOn)}
 function rdsLabel(){const b=$('#rds');b.textContent=roadsOn?'Traffic on':'Traffic off';b.setAttribute('aria-pressed',roadsOn?'true':'false');document.body.classList.toggle('noroads',!roadsOn)}
 $('#rds').onclick=()=>{roadsOn=!roadsOn;localStorage.setItem('l.roads',roadsOn?'on':'off');rdsLabel();VIEWS.forEach(paint);say();driving()};
+$('#cta').onclick=()=>{lOn=!lOn;localStorage.setItem('l.cta',lOn?'on':'off');if(!lOn)for(const[k,p]of trains)if(!p.m)trains.delete(k);ctaLabel();layout();feedAt=0;pull()};
 $('#met').onclick=()=>{metraOn=!metraOn;localStorage.setItem('l.metra',metraOn?'on':'off');if(!metraOn)for(const[k,p]of trains)if(p.m)trains.delete(k);metLabel();layout();feedAt=0;pull()};
 $('#snd').onclick=()=>{if(sound!=='off'&&!ac){}else sound=sound==='off'?'oak':sound==='oak'?'all':'off';localStorage.setItem('l.snd',sound);
   if(sound!=='off'){ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();chime(true)}sndLabel()};
@@ -334,7 +337,7 @@ async function awake(){try{if('wakeLock'in navigator&&!document.hidden)await nav
 document.addEventListener('visibilitychange',()=>{awake();if(!document.hidden)pull()});
 function layout(){VIEWS.forEach(fit);fitStrips()}
 buildStrips();layout();new ResizeObserver(layout).observe($('#board'));
-clock();sndLabel();metLabel();rdsLabel();layout();awake();loop();pull();
+clock();sndLabel();ctaLabel();metLabel();rdsLabel();layout();awake();loop();pull();
 setInterval(()=>{clock();boards()},1000);setInterval(pull,30000);setInterval(say,20000);
 setInterval(async()=>{try{const r=await fetch('version.json?'+Date.now(),{cache:'no-store'});if(r.ok&&(await r.json()).v>BUILD)location.reload()}catch(e){}},9e5);
 window.L={trains,rings,take,VIEWS,STRIPS};window.Lroads=()=>({n:ROADS?ROADS.length:0,v:roadV,lv:roadLv.length,at:roadAt});
