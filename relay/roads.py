@@ -95,7 +95,8 @@ class Roads:
 def drive():
     d = ask("chicagoQuickTraffic.json")
     try:
-        out = {"at": int(time.time()) - 60 * int(d[0].get("ageInMinutes") or 0)}
+        if int(d[0].get("ageInMinutes") or 0) > 45: return None   # that age is the oldest row of the whole table (it stays put while our rows change), so it only rules out a table gone stale
+        out = {"at": int(time.time())}
         for grp in d[1]:
             for r in grp.get("rows") or []:
                 k = IKE.get(r.get("id"))
