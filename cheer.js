@@ -387,6 +387,21 @@ const settings = box => {
   box.append(style, make('div', {className: 'row'}, sw), hint, news, ...sets, make('p', {className: 'hint', textContent: 'Try it shows the score and the win in turn, with made-up names.'})); press();
 };
 
+// ---- a drill: a made-up score sent in the site's own drill.json, to see a celebration on a screen that nobody is touching.
+// It is shown once, only within a quarter of an hour of its time, and it waits for Sound, so that the song can be judged too.
+let drill = null, drilled = '';
+const drillRead = safe(d => {
+  if (!d || typeof d !== 'object') return; const id = String(d.id || '').slice(0, 40), t = +d.t, k = +d.k;
+  if (!id || id === drilled || id === store('cheerdrill') || !TEAMS[t] || ![GOAL, TOUCHDOWN, HOMER, WIN].includes(k)) return;
+  drilled = id; store('cheerdrill', id); if (!(apart(Date.now(), +d.at * 1000) <= 9e5)) return;
+  const tidy = (x, n) => String(x || '').replace(/[^\w .'-]/g, '').toUpperCase().slice(0, n).trim();
+  drill = {t, k, who: k === WIN ? '' : tidy(d.who, 19), line: tidy(d.line, 23), until: Date.now() + 9e5};
+});
+const drillGo = () => {
+  if (!drill) return; if (Date.now() > drill.until) { drill = null; return }
+  if (on && sound()) { const d = drill; drill = null; push({t: d.t, k: d.k, who: d.who, line: d.line}) }
+};
+
 window.Cheers = {
   init: safe(a => {
     if (typeof a.M.cheer_ !== 'function' || typeof a.M.cheering_ !== 'function' || typeof a.M.tune_ !== 'function') return;
@@ -394,9 +409,10 @@ window.Cheers = {
     try { const s = JSON.parse(store('cheers') || '{}'); if (s && typeof s === 'object' && !Array.isArray(s)) saved = s } catch {}
     try { const b = JSON.parse(store('cheersongs') || '{}'); if (b && typeof b === 'object' && !Array.isArray(b)) for (const k in b) if (b[k] && typeof b[k].t === 'number' && (b[k].none || apple(b[k].u))) book[k] = b[k] } catch {}
     a.tap?.addEventListener('click', prime); setTimeout(safe(lookUp), 4000); setInterval(safe(lookUp), 36e5);
-    safe(settings)(a.box); M = a.M; setInterval(tick, 5000);
+    safe(settings)(a.box); M = a.M; setInterval(tick, 5000); setInterval(safe(drillGo), 3000);
+    if (/^https?:$/.test(location.protocol)) { const ask = () => get('drill.json?' + Date.now(), 8000).then(b => drillRead(JSON.parse(text.decode(b)))).catch(() => {}); setTimeout(ask, 3000); setInterval(ask, 30000) }
   }),
-  board, frame,
+  board, frame, drill: drillRead,
   link: safe(parse, null),  // what a typed link means, for the tests
   state: () => ({on, active: !!active, waiting: waiting.length, last, video: !!active?.video, song: active?.song ? (active.song.on ? 'on' : 'starting') : null, tune: tuneText}),
 };
