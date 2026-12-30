@@ -10,7 +10,9 @@
    "op": [{"id", "n": name, "l": "G"/"B", "e": [[arrives at (seconds since 1970), 0 live / 1 timetable], ...] toward the city, "w": [...] toward Harlem/Lake or Forest Park}],
    "mt": Metra trains, shaped like "tr" but with no position: the list starts with the station the train last left. A train Metra's live feed knows
          about has an eighth value, its minutes late; the others run on the timetable (see metra.py),
-   "ml": when Metra's live feed was made (only there when it was read: it needs the key in METRA_KEY)}
+   "ml": when Metra's live feed was made (only there when it was read: it needs the key in METRA_KEY),
+   "rd": expressway traffic, one letter per piece of road in roads.json (see roads.py), read every three minutes,
+   "dr": the drive on the Eisenhower between Harlem and downtown, each way: [minutes, mph]}
 The last entry of "op" is Metra's Oak Park station ("l": "M"); its live times carry a third value, minutes late.
 
 The source is the feed behind the CTA's own train map. It does not let a web page on another site read it, which is why this copy exists.
@@ -18,7 +20,7 @@ Trains that have not left Harlem/Lake or Forest Park yet are not in it, so those
 schedule download; when it runs out the timetable trains simply stop showing). Uses only Python's standard library and curl."""
 import datetime, json, os, re, subprocess, sys, time
 from zoneinfo import ZoneInfo
-import metra
+import metra, roads
 
 URL = "https://www.transitchicago.com/traintracker/PredictionMap/tmTrains.aspx?line=R,P,Y,B,V,G,T,O&MaxPredictions=40"
 OP = [("40020", "HARLEM/LAKE", "G"), ("41350", "OAK PARK", "G"), ("40610", "RIDGELAND", "G"), ("41260", "AUSTIN", "G"),
@@ -26,6 +28,22 @@ OP = [("40020", "HARLEM/LAKE", "G"), ("41350", "OAK PARK", "G"), ("40610", "RIDG
 WEST = {"G": "Harlem/Lake", "B": "Forest Park"}   # a train bound there is heading away from the city
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEPT = []   # the last good reading of Metra's live feed, for the minutes when its server does not answer
+ROAD = {"r": None, "tried": 0, "dr": None, "drat": 0, "saved": None}   # expressway traffic, kept between minutes
+
+def traffic(doc, d=None):
+    """adds the expressways to this minute's file; the shapes go to roads.json in folder d whenever they change"""
+    now = time.time(); r = ROAD["r"]
+    try:
+        if r is None or now - r.at > 1500:   # nothing yet, or the small request has failed for a while: read everything again, at most every ten minutes
+            if now - ROAD["tried"] > 600: ROAD["tried"] = now; r = ROAD["r"] = roads.Roads()
+        elif now - r.at > 170: r.refresh()
+        if now - ROAD["drat"] > 170: ROAD["drat"] = now; ROAD["dr"] = roads.drive() or ROAD["dr"]
+    except Exception as x: print("roads: skipped (%s)" % x)
+    r = ROAD["r"]
+    if r and now - r.at < 900:
+        doc["rd"] = r.feed()
+        if d and ROAD["saved"] != r.v: json.dump(r.shapes(), open(os.path.join(d, "roads.json"), "w"), separators=(",", ":")); ROAD["saved"] = r.v
+    if ROAD["dr"] and now - ROAD["dr"]["at"] < 1500: doc["dr"] = ROAD["dr"]
 
 def get(url):
     r = subprocess.run(["curl", "-s", "-m", "20", "--fail", "-A", "mini-display relay", url], capture_output=True)
@@ -106,6 +124,7 @@ def main():
     if sys.argv[1] == "once":
         doc = read(sched, mt)
         if not doc: sys.exit("no answer")
+        traffic(doc, os.path.dirname(os.path.abspath(sys.argv[2])))
         json.dump(doc, open(sys.argv[2], "w"), separators=(",", ":")); print(len(doc["tr"]), "trains"); return
     d, end = sys.argv[2], time.time() + int(sys.argv[3])
     git = lambda *a: subprocess.run(("git", "-C", d) + a, capture_output=True, text=True)
@@ -113,11 +132,12 @@ def main():
         try:
             doc = read(sched, mt)
             if doc:
+                traffic(doc, d)
                 s = json.dumps(doc, separators=(",", ":"))
                 for f in ("%02d.json" % (doc["at"] // 60 % 60), "now.json"): open(os.path.join(d, f), "w").write(s)
                 git("add", "-A"); git("commit", "-q", "--amend", "-m", "Latest trains")
                 r = git("push", "-q", "-f", "origin", "HEAD:trains")
-                print(time.strftime("%H:%M:%S"), len(doc["tr"]), "trains,", len(doc.get("mt", [])), "Metra" + (" live" if "ml" in doc else ""), "pushed" if r.returncode == 0 else "push failed: " + r.stderr.strip()[:200], flush=True)
+                print(time.strftime("%H:%M:%S"), len(doc["tr"]), "trains,", len(doc.get("mt", [])), "Metra" + (" live" if "ml" in doc else "") + (", roads" if "rd" in doc else ""), "pushed" if r.returncode == 0 else "push failed: " + r.stderr.strip()[:200], flush=True)
             else: print(time.strftime("%H:%M:%S"), "no answer", flush=True)
         except Exception as x: print(time.strftime("%H:%M:%S"), "skipped a minute (%s)" % x, flush=True)
         time.sleep(max(5, 60 - time.time() % 60 + 2))   # just after the top of each minute

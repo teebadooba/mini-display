@@ -28,16 +28,17 @@ body{background:var(--night);color:var(--paper);font-family:var(--sans);-webkit-
 .view canvas{position:absolute;inset:0;width:100%;height:100%}
 #map{grid-area:map}
 #loop{grid-area:loop;border-top:1px solid var(--rail);margin:10px 14px 12px 0}
-#loop h2{position:absolute;left:0;top:8px;z-index:1;font-size:15px;font-weight:700;letter-spacing:-.01em}
+#loop h2{position:absolute;left:0;top:8px;z-index:1;font-size:15px;font-weight:700;letter-spacing:-.01em;background:rgba(10,16,30,.82);padding:2px 9px 3px 0;border-radius:0 8px 8px 0}
 
-header{grid-area:head;display:flex;align-items:flex-end;gap:16px;padding:14px 14px 10px 0}
+header{grid-area:head;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"clock btns" "clock say";align-items:end;gap:6px 16px;padding:12px 14px 10px 0}
+#clock{grid-area:clock}#say{grid-area:say}.btns{grid-area:btns}
 #clock{font-size:clamp(34px,5.2vh,56px);font-weight:700;letter-spacing:-.035em;line-height:.9;font-variant-numeric:tabular-nums;white-space:nowrap}
 #clock small{font-size:.38em;font-weight:500;letter-spacing:0;color:var(--soft);margin-left:.25em}
-#say{flex:1;min-width:0;font-size:14px;line-height:1.3;color:var(--soft);padding-bottom:2px}
+#say{min-width:0;font-size:13px;line-height:1.3;color:var(--soft);padding-bottom:2px}
 #say b{display:block;color:var(--paper);font-weight:700;font-size:16px}
 #say.late{color:var(--lamp)}
-header button{font:600 13px var(--sans);color:var(--paper);background:none;border:1px solid var(--rail);border-radius:999px;padding:6px 13px;white-space:nowrap;cursor:pointer}
-header button[aria-pressed=true]{border-color:var(--lamp);color:var(--lamp)}
+header button{font:600 12px var(--sans);color:var(--soft);background:none;border:1px solid var(--rail);border-radius:999px;padding:5px 11px;white-space:nowrap;cursor:pointer}
+header button[aria-pressed=true]{border-color:#7d6a3a;color:var(--lamp)}
 header button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 
 #strips{grid-area:strips;display:grid;gap:10px;padding-right:14px;min-width:0}
@@ -52,8 +53,16 @@ header button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 .mrow .go{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
 .mrow .go span{font-size:12px;color:var(--soft)}
 .mrow .go i{margin:0}
-body.nometra .strip[data-line=M],body.nometra .mnote{display:none}
-.btns{display:flex;flex-direction:column;gap:6px}
+body.nometra .strip[data-line=M],body.nometra .lg-m,body.noroads .strip[data-line=D],body.noroads .lg-r{display:none}
+.strip[data-line=D] h2{background:#c9d2e3}
+.mrow .go u{text-decoration:none;font-size:12px;color:var(--faint)}
+#legend{position:absolute;right:8px;top:8px;z-index:1;list-style:none;padding:0;font-size:10.5px;line-height:1.7;color:var(--soft);text-align:left;pointer-events:none}
+#legend i{display:inline-block;width:16px;height:9px;margin-right:6px;vertical-align:-1px;box-sizing:border-box}
+#legend .dot{width:9px;margin:0 9.5px 0 3.5px;border-radius:50%;background:#fff;border:2.5px solid var(--B)}
+#legend .sq{width:9px;margin:0 9.5px 0 3.5px;background:#fff;border:2.5px solid #f1ad0e}
+#legend .sq.late{background:#f1ad0e;border-color:#ffc533}
+#legend .bar{height:4px;border-radius:2px;vertical-align:2px}
+.btns{display:flex;justify-content:flex-end;gap:6px}
 .track{position:relative;height:34px;background:#0f182a}
 .track canvas{position:absolute;inset:0;width:100%;height:100%}
 .stops{display:grid;grid-template-columns:minmax(58px,.58fr) repeat(4,1.3fr) repeat(3,.58fr);grid-auto-rows:auto;align-items:center;background:#0f182a;border-radius:0 0 4px 4px;padding:0 0 8px;row-gap:3px}
@@ -67,34 +76,42 @@ body.nometra .strip[data-line=M],body.nometra .mnote{display:none}
 .go b.plan{color:#a98538;font-weight:500}
 .go b.none{color:var(--faint);font-weight:500;font-size:13px;line-height:28px}
 .go i{display:block;font-style:normal;font-size:11.5px;color:var(--faint);min-height:14px;margin-top:2px;white-space:nowrap;overflow:hidden}
-.key{font-size:11.5px;color:var(--faint);padding:0 14px 0 0;margin-top:-4px}
+.key{font-size:11px;line-height:1.35;color:var(--faint);padding:0 14px 0 0;margin-top:-4px}
 
+@media (orientation:landscape) and (max-height:800px) and (min-width:700px){   /* shorter tablets: keep room for the Loop */
+  header{padding:8px 14px 6px 0}#strips{gap:7px}
+  .track{height:28px}.stops{row-gap:1px;padding-bottom:5px}.go b{font-size:22px}.go b.none{line-height:22px}
+  .mrow{padding:5px 8px 5px 6px}.mrow .go u,.mrow .go i .then{display:none}
+  #loop{margin-top:6px}
+}
 @media (orientation:portrait) and (min-width:700px){
   #board{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head" "map loop" "strips strips";gap:0 10px}
   header{padding:14px 16px 8px}
   #strips{padding:0 16px 14px}
   #loop{margin:0 16px 12px 0;border-top:0;border-left:1px solid var(--rail)}
-  #loop h2{left:12px}
+  #loop h2{left:1px;padding-left:11px}
 }
 @media (max-width:699px){
   body{overflow:auto}
   #board{display:flex;flex-direction:column;height:auto}
-  header{padding:12px;flex-wrap:wrap;order:0}#say{order:3;flex-basis:100%}#strips{order:1}#map{order:2}#loop{order:3}
+  header{padding:12px;order:0;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"clock btns" "say say"}#strips{order:1}#map{order:2}#loop{order:3}
   #strips{padding:0 12px}
-  .btns{flex-direction:row}
+  .btns{flex-wrap:wrap}
   .stops{grid-template-columns:52px repeat(4,1fr)}.far{display:none}.stop h3{font-size:13px}.way{padding-left:6px;font-size:11px}
-  #map{height:150vw;margin-top:10px}
+  #map{height:150vw;margin-top:44px}
+  #legend{top:-36px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:0 16px}
   #loop{height:90vw;margin:0 12px 20px}
 }
 </style>
 </head>
 <body>
 <div id="board">
-  <div class="view" id="map" role="img" aria-label="Map of the Chicago L with every train shown where it is now"><canvas></canvas><canvas></canvas></div>
+  <div class="view" id="map" role="img" aria-label="Map of the Chicago L with every train shown where it is now"><canvas></canvas><canvas></canvas>
+    <ul id="legend" aria-hidden="true"><li><i class="dot"></i>L train</li><li class="lg-m"><i class="sq"></i>Metra train</li><li class="lg-m"><i class="sq late"></i>Metra, late</li><li class="lg-r"><i class="bar" style="background:#e3c93f"></i>Slowing</li><li class="lg-r"><i class="bar" style="background:#ff8a1f"></i>Slow</li><li class="lg-r"><i class="bar" style="background:#ff2d3d"></i>Jammed</li></ul></div>
   <header>
     <div id="clock"></div>
     <p id="say" aria-live="polite"><b>Finding the trains</b>One moment.</p>
-    <div class="btns"><button id="met" aria-pressed="true">Metra on</button><button id="snd" aria-pressed="false">Chimes off</button></div>
+    <div class="btns"><button id="rds" aria-pressed="true">Traffic on</button><button id="met" aria-pressed="true">Metra on</button><button id="snd" aria-pressed="false">Chimes off</button></div>
   </header>
   <div id="strips"></div>
   <div class="view" id="loop" role="img" aria-label="Close-up of the Loop"><h2>The Loop</h2><canvas></canvas><canvas></canvas></div>
@@ -103,7 +120,7 @@ body.nometra .strip[data-line=M],body.nometra .mnote{display:none}
 <script src="metra.js?v=1"></script>
 <script>
 'use strict';
-const BUILD=5;
+const BUILD=6;
 const $=s=>document.querySelector(s), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const COL={};for(const k of 'RBGTPVOY')COL[k]=css('--'+k);
 const LANE={R:0,B:0,G:0,Y:0,T:1,P:2,V:-1,O:-2};
@@ -123,7 +140,7 @@ if(HASM){for(const k in METRA.lines){COL[k]=tint(METRA.lines[k].color);LANE[k]=-
   for(const k in METRA.seg){const[L,a,b]=k.split('|'),pts=METRA.seg[k].map(p=>M(p[0],p[1]));SEG[k]=Object.assign(mkPath(pts),{a,b,L,m:1})}}
 for(const k of Object.keys(SEG)){const s=SEG[k],r=s.L+'|'+s.b+'|'+s.a;if(!SEG[r])SEG[r]=Object.assign(mkPath(s.pts.slice().reverse()),{a:s.b,b:s.a,L:s.L,back:1,m:s.m})}
 for(const k in SEG){const s=SEG[k];(INTO[s.L+'|'+s.b]=INTO[s.L+'|'+s.b]||[]).push(s)}
-function track(L,a,b){return SEG[L+'|'+a+'|'+b]||(SEG[L+'|'+a+'|'+b]=Object.assign(mkPath([ST[a]?ST[a].p:ST[b].p,ST[b].p]),{a,b,L}))}
+function track(L,a,b){return SEG[L+'|'+a+'|'+b]||(SEG[L+'|'+a+'|'+b]=Object.assign(mkPath([ST[a]?ST[a].p:ST[b].p,ST[b].p]),{a,b,L,tmp:1}))}   // tmp: a straight stand-in for track the tables lack; trains use it, the map does not draw it
 function along(path,d){const{pts,cum}=path;if(d<=0||pts.length<2)return[pts[0][0],pts[0][1],(pts[1]||pts[0])[0]-pts[0][0],(pts[1]||pts[0])[1]-pts[0][1]];
   let i=1;while(i<pts.length-1&&cum[i]<d)i++;const f=Math.min(1,(d-cum[i-1])/((cum[i]-cum[i-1])||1)),a=pts[i-1],b=pts[i];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,b[0]-a[0],b[1]-a[1]]}
 function nearest(path,p){let best=1e12,at=0;const{pts,cum}=path;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;
@@ -143,6 +160,17 @@ const NEAR={'40380':['Clark/Lake',0,-1],'41700':['Washington/Wabash',1,0],'40680
 const OAK=['40020','41350','40610','41260','40390','40980','40180','40010'],OAKSET=new Set(OAK.concat('OAKPARK'));
 const MNEAR={OTC:['Ogilvie',0,1.9],CUS:['Union Station',0,1.9],MILLENNIUM:['Millennium',1,-1.2]};
 let metraOn=localStorage.getItem('l.metra')!=='off'&&HASM;
+/* expressways: shapes come once from the feed (roads.json), then a letter per piece says how busy it is. Each direction is drawn as half of one band, on its own side */
+let roadsOn=localStorage.getItem('l.roads')!=='off',ROADS=null,roadV='',roadLv='',roadAt=0,roadBusy=false,drive=null;
+function unline(s){const out=[];let i=0,la=0,lo=0;while(i<s.length){for(let k=0;k<2;k++){let r=0,sh=0,b;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);const d=r&1?~(r>>1):r>>1;if(k)lo+=d;else la+=d}out.push(M(la/1e5,lo/1e5))}return out}
+async function loadRoads(v){if(roadBusy||!FEED)return;roadBusy=true;try{const d=await get('roads.json');if(d&&d.r){ROADS=d.r.map(r=>({pts:unline(r[0]),e:r[1]}));roadV=d.v;VIEWS.forEach(paint)}}finally{setTimeout(()=>{roadBusy=false},20000)}}
+const RCOL={L:'#e3c93f',M:'#ff8a1f',H:'#ff2d3d'};
+function paintRoads(v,g){if(!roadsOn||!ROADS)return;const k=v.k,o=(v.grid?1.25:1.7)*k,ok=roadV&&roadLv.length===ROADS.length;g.lineJoin='round';g.lineCap='butt';
+  const run=(want,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();
+    ROADS.forEach((r,n)=>{const lv=ok?roadLv[n]:'U',slow=RCOL[lv]?lv:'N';if(slow!==want)return;const p=r.pts,off=o*(r.e?2.7:1);
+      for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,x=v.X(p[i][0])+dy/l*off,y=v.Y(p[i][1])+dx/l*off;i?g.lineTo(x,y):g.moveTo(x,y)}});
+    g.stroke()};
+  run('N','#2a3855',o*2);for(const lv of 'LMH')run(lv,RCOL[lv],o*2+(lv==='H'?.8:0))}
 function bounds(ids,pad){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const k of ids){const p=ST[k].p;a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}return[a-pad,b-pad,c+pad,d+pad]}
 const VIEWS=[
   {el:$('#map'),box:bounds(Object.keys(ST).filter(k=>!ST[k].m),1500),lane:2.3,w:2.3,dot:1.5,train:4.6,grid:1,terms:1},
@@ -153,16 +181,17 @@ function fit(v){const r=v.el.getBoundingClientRect(),dpr=Math.min(2,devicePixelR
   v.k=Math.max(.7,Math.min(1.5,v.s/(v.grid?.0205:.19)));v.X=x=>x*v.s+v.ox;v.Y=y=>v.oy-y*v.s;paint(v)}
 function laneXY(v,L,x,y,dx,dy){const n=side(x,y,dx,dy),o=(LANE[L]||0)*v.lane*v.k;return[v.X(x)+n[0]*o,v.Y(y)-n[1]*o]}
 function paint(v){const g=v.el.querySelectorAll('canvas')[0].getContext('2d'),k=v.k;g.setTransform(v.dpr,0,0,v.dpr,0,0);g.clearRect(0,0,v.W,v.H);
-  if(v.grid){   // the city's mile grid, counted from State and Madison
+  if(v.grid&&!(roadsOn&&ROADS)){   // the city's mile grid, counted from State and Madison; the expressways take its place when they are shown
     const o=M(41.8819,-87.6278);g.strokeStyle=css('--grid');g.lineWidth=1;g.beginPath();
     for(let n=-16;n<=10;n++){const x=Math.round(v.X(o[0]+n*1609.34))+.5;g.moveTo(x,0);g.lineTo(x,v.H)}
     for(let n=-14;n<=16;n++){const y=Math.round(v.Y(o[1]+n*1609.34))+.5;g.moveTo(0,y);g.lineTo(v.W,y)}g.stroke()}
   g.fillStyle=css('--lake');g.beginPath();g.moveTo(v.X(9e5),v.Y(SHORE[0][1]));for(const p of SHORE)g.lineTo(v.X(p[0]),v.Y(p[1]));g.lineTo(v.X(9e5),v.Y(SHORE[SHORE.length-1][1]));g.fill();
   if(v.grid){const b=bounds(OAK,650);g.strokeStyle='#3a4a68';g.lineWidth=1;g.setLineDash([3,3]);g.strokeRect(v.X(b[0]),v.Y(b[3]),(b[2]-b[0])*v.s,(b[3]-b[1])*v.s);g.setLineDash([]);
     g.fillStyle=css('--soft');g.font='600 '+Math.round(11*k)+'px '+css('--sans');g.textAlign='left';g.fillText('Oak Park',v.X(b[0]),v.Y(b[3])-5)}
+  paintRoads(v,g);
   v.at={};const done={};g.lineJoin='round';g.lineCap='round';
   if(metraOn){const road=(col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();
-      for(const key in SEG){const s=SEG[key];if(!s.m||s.back)continue;const p=s.pts;
+      for(const key in SEG){const s=SEG[key];if(!s.m||s.back||s.tmp)continue;const p=s.pts;
         for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],q=laneXY(v,s.L,p[i][0],p[i][1],b[0]-a[0],b[1]-a[1]);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);
           if(!i)v.at[s.L+s.a]=q;if(i===p.length-1)v.at[s.L+s.b]=q}}
       g.stroke()};
@@ -170,7 +199,7 @@ function paint(v){const g=v.el.querySelectorAll('canvas')[0].getContext('2d'),k=
     g.fillStyle='#c3cce0';const r=(v.grid?1.5:3)*k,seen={};for(const key in v.at){const q=v.at[key],u=Math.round(q[0])+','+Math.round(q[1]);if(seen[u])continue;seen[u]=1;g.fillRect(q[0]-r,q[1]-r,r*2,r*2)}}
   const mat=v.at;v.at={};
   for(const L of 'YOVPTGBR'){g.strokeStyle=COL[L];g.lineWidth=v.w*k;g.beginPath();
-    for(const key in SEG){const s=SEG[key];if(s.L!==L||s.back||s.pts.length<2)continue;const u=L+(s.a<s.b?s.a+s.b:s.b+s.a);if(done[u])continue;done[u]=1;const p=s.pts;
+    for(const key in SEG){const s=SEG[key];if(s.L!==L||s.back||s.tmp||s.pts.length<2)continue;const u=L+(s.a<s.b?s.a+s.b:s.b+s.a);if(done[u])continue;done[u]=1;const p=s.pts;
       for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],q=laneXY(v,L,p[i][0],p[i][1],b[0]-a[0],b[1]-a[1]);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);
         if(!i)v.at[L+s.a]=v.at[L+s.a]||q;if(i===p.length-1)v.at[L+s.b]=v.at[L+s.b]||q}}
     g.stroke()}
@@ -202,12 +231,13 @@ const ease=f=>f*f*(3-2*f);
 function where(pl,t){const g=pl.legs;let i=0;while(i<g.length-1&&t>g[i].t1)i++;const l=g[i];
   const f=t<=l.t0?0:t>=l.t1?1:ease((t-l.t0)/(l.t1-l.t0)),q=along(l.path,f*l.path.len);
   return{x:q[0],y:q[1],dx:q[2],dy:q[3],leg:l,f:l.f0+(1-l.f0)*f,still:t<=l.t0||t>=l.t1}}
-function take(doc){if(!doc||!doc.tr||doc.at<=feedAt)return;const now=Date.now()/1e3,seen=new Set();feedAt=doc.at;metAt=doc.ml||0;op=doc.op||[];
+function take(doc){if(!doc||!doc.tr||doc.at<=feedAt)return;const now=Date.now()/1e3,seen=new Set();feedAt=doc.at;metAt=doc.ml||0;op=doc.op||[];drive=doc.dr||null;
+  if(doc.rd){if(doc.rd.v!==roadV)loadRoads(doc.rd.v);if(doc.rd.l!==roadLv||doc.rd.at!==roadAt){roadLv=doc.rd.l;roadAt=doc.rd.at;VIEWS.forEach(paint)}}else if(roadAt&&doc.at-roadAt>1200){roadLv='';roadAt=0;VIEWS.forEach(paint)}
   for(const t of doc.tr.concat(metraOn&&doc.mt||[])){const pl=makePlan(t,doc.at);if(!pl)continue;seen.add(pl.key);const old=trains.get(pl.key);
     pl.next=0;while(pl.next<pl.legs.length&&pl.legs[pl.next].t1<=now)pl.next++;
     if(old&&old.show){pl.from={x:old.show.x,y:old.show.y,t:now};pl.born=old.born}else pl.born=now;trains.set(pl.key,pl)}
   for(const[k,pl]of trains)if(!seen.has(k)&&!pl.gone)pl.gone=now;
-  say()}
+  say();driving()}
 function ping(pl,sid){const now=Date.now()/1e3,k=pl.key+sid;if(told.get(k)>now-240)return;told.set(k,now);rings.push({L:pl.L,sid,t:now,home:OAKSET.has(sid)});
   if(sound==='all'||(sound==='oak'&&OAKSET.has(sid)))chime(OAKSET.has(sid))}
 function chime(home){if(!ac)return;const t=ac.currentTime,notes=home?[783.99,587.33]:[1318.5];notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;
@@ -222,7 +252,11 @@ function buildStrips(){const el=$('#strips');for(const L of ['G','B']){const ids
     ids.map((id,i)=>'<div class="stop'+(i>3?' far':'')+'"><h3>'+ST[id].name+'</h3></div>').join('')+row('e','to the Loop')+row('w','to '+west)+'</div>';
   el.appendChild(sec);STRIPS.push({L,ids,sec,cv:sec.querySelector('canvas')})}
   const m=document.createElement('section');m.className='strip';m.dataset.line='M';m.innerHTML='<div class="mrow"><h2>Metra at Oak Park</h2>'+[['e','to Chicago'],['w','to Elburn']].map(d=>'<div class="go" data-id="OAKPARK" data-d="'+d[0]+'"><span>'+d[1]+'</span><b class="none">&nbsp;</b><i></i></div>').join('')+'</div>';el.appendChild(m);
-  const k=document.createElement('p');k.className='key';k.innerHTML='Duller times are from the timetable.'+(HASM?'<span class="mnote"> Squares are Metra trains, edged amber when 5 minutes late or more. Data from Metra, which does not sponsor or endorse this page.</span>':'');el.appendChild(k)}
+  const d=document.createElement('section');d.className='strip';d.dataset.line='D';d.hidden=true;d.innerHTML='<div class="mrow"><h2>Eisenhower at Harlem</h2>'+[['in','to downtown'],['out','from downtown']].map(x=>'<div class="go" data-drive="'+x[0]+'"><span>'+x[1]+'</span><b class="none">&nbsp;</b><u></u></div>').join('')+'</div>';el.appendChild(d);
+  const k=document.createElement('p');k.className='key';k.textContent='Duller times are timetable times. Data from CTA, Metra and Travel Midwest, none of which sponsors or endorses this page.';el.appendChild(k)}
+function driving(){const sec=document.querySelector('.strip[data-line=D]');if(!sec)return;const show=!!drive&&roadsOn&&feedAt>Date.now()/1e3-1500;if(sec.hidden===show){sec.hidden=!show;layout()}if(!show)return;
+  for(const w of ['in','out']){const row=sec.querySelector('[data-drive='+w+']'),b=row.querySelector('b'),u=row.querySelector('u'),x=drive[w];
+    if(!x){b.className='none';b.textContent='no reading';u.textContent='';continue}b.className=x[1]&&x[1]<25?'':'due';b.innerHTML=x[0]+'<small> min</small>';u.textContent=x[1]?x[1]+' mph':''}}
 function fitStrips(){for(const s of STRIPS){const r=s.cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);s.W=r.width;s.H=r.height;s.dpr=dpr;s.cv.width=Math.round(r.width*dpr);s.cv.height=Math.round(r.height*dpr);
   const box=s.sec.querySelector('.stops').getBoundingClientRect();s.x=[...s.sec.querySelectorAll('.stop')].map(e=>{const b=e.getBoundingClientRect();return b.width?b.left+b.width/2-box.left:null})}}
 function stripX(s,w){const i=s.ids.indexOf(w.leg.to),j=w.leg.from?s.ids.indexOf(w.leg.from):-1;if(i<0||s.x[i]==null)return null;
@@ -232,7 +266,7 @@ function boards(){const now=Date.now()/1e3;for(const o of op){
   for(const d of ['e','w']){const row=document.querySelector('.go[data-id="'+o.id+'"][data-d="'+d+'"]');if(!row)continue;const list=(o[d]||[]).filter(a=>a[0]>now-25),b=row.querySelector('b'),i=row.querySelector('i');
     if(!list.length||feedAt<now-1500){b.className='none';b.textContent='none yet';b.dataset.t='';i.textContent='';continue}
     const hm=a=>new Date(a*1e3).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}).replace(/ [AP]M/,'');
-    if(o.l==='M'){const left=list[0][0]-now,t=left>5940?hm(list[0][0]):fmt(left);if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t}b.className=left<45?'due':list[0][1]?'plan':'';i.textContent=hm(list[0][0])+(list[0][2]>=2?', '+list[0][2]+' min late':list[1]?', then '+hm(list[1][0]):'');continue}
+    if(o.l==='M'){const left=list[0][0]-now,t=left>5940?hm(list[0][0]):fmt(left);if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t}b.className=left<45?'due':list[0][1]?'plan':'';i.innerHTML=hm(list[0][0])+(list[0][2]>=2?', '+list[0][2]+' min late':list[1]?'<span class="then">, then '+hm(list[1][0])+'</span>':'');continue}
     const left=list[0][0]-now,t=fmt(left);if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t}b.className=left<45?'due':list[0][1]?'plan':'';
     i.textContent=list.length>1?'then '+list.slice(1,3).map(a=>Math.max(1,Math.round((a[0]-now)/60))).join(', '):''}}}
 
@@ -244,7 +278,7 @@ function metraNames(v,g,label){const k=v.k,used=[];g.font='700 '+Math.round(10.5
       const d=Math.hypot(ST[s.b].p[0]-LC[0],ST[s.b].p[1]-LC[1]);if(d>bd){bd=d;best=q}}
     if(!best||bd<9000)continue;const t=MSHORT[L]||L,w=g.measureText(t).width,right=best[0]>v.W*.55;let x=best[0]+(right?-8:8)*k,y=best[1]+(best[1]>v.H*.5?-7:13)*k;
     const cx=x+(right?-w/2:w/2);for(let n=0;n<4&&used.some(u=>Math.abs(u[1]-y)<12*k&&Math.abs(u[0]-cx)<(u[2]+w)/2+6);n++)y+=(best[1]>v.H*.5?-12:12)*k;
-    used.push([cx,y,w]);g.fillStyle=COL[L];label(t,x,y,right?'right':'left')}
+    used.push([cx,y,w]);g.fillStyle='#aab6cf';label(t,x,y,right?'right':'left')}
   g.fillStyle=css('--paper')}
 function box(g,x,y,r,col,a,late){g.globalAlpha=a*.3;g.fillStyle=col;g.fillRect(x-r*1.75,y-r*1.75,r*3.5,r*3.5);g.globalAlpha=a;g.fillStyle=late?'#ffc533':'#fff';g.fillRect(x-r,y-r,r*2,r*2);g.fillStyle=col;const e=Math.max(1.5,r*.3);g.fillRect(x-r+e,y-r+e,r*2-e*2,r*2-e*2);g.globalAlpha=1}
 function car(g,x,y,dx,dy,r,col,a,still){const l=Math.hypot(dx,dy)||1;g.globalAlpha=a;if(!still){g.strokeStyle=col;g.lineWidth=r*.9;g.lineCap='round';g.globalAlpha=a*.35;g.beginPath();g.moveTo(x,y);g.lineTo(x-dx/l*r*2.6,y+dy/l*r*2.6);g.stroke();g.globalAlpha=a}
@@ -272,13 +306,13 @@ function frame(){const now=Date.now()/1e3;
 let tick=0;function loop(){requestAnimationFrame(loop);if(++tick&1||document.hidden)return;frame()}
 
 /* ---------- words, clock, feed ---------- */
-function say(){const now=Date.now()/1e3,el=$('#say'),all=[...trains.values()].filter(p=>!p.gone),n=all.filter(p=>!p.m).length,nm=all.length-n,age=now-feedAt,met=nm?', '+nm+' on Metra':'',hm=a=>new Date(a*1e3).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}),mt=!nm?'':metAt?' Metra data last updated '+hm(metAt)+'.':' Metra runs on its timetable.';
-  const at=new Date(feedAt*1e3).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'});
+function say(){const now=Date.now()/1e3,el=$('#say'),all=[...trains.values()].filter(p=>!p.gone),n=all.filter(p=>!p.m).length,nm=all.length-n,age=now-feedAt,met=nm?', '+nm+' on Metra':'',
+    hm=(a,ap)=>{const t=new Date(a*1e3).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'});return ap?t:t.replace(/ [AP]M/,'')},at=hm(feedAt,1);
   el.classList.toggle('late',feedAt>0&&age>420);
   if(!feedAt){if(!FEED)el.innerHTML='<b>No train feed here</b>Open this page from its web address.';return}
   if(age>1500)el.innerHTML='<b>No fresh train positions</b>The last ones came at '+at+'. The page keeps trying every half minute.';
   else if(age>420)el.innerHTML='<b>'+n+' trains, running behind</b>Positions are from '+at+' and carried forward on the predicted times.';
-  else el.innerHTML='<b>'+n+' trains on the L'+met+'</b>L positions read at '+at+', moved along on CTA\u2019s predicted times.'+mt}
+  else el.innerHTML='<b>'+n+' trains on the L'+met+'</b>L read at '+at+(nm?metAt?', Metra updated '+hm(metAt):', Metra on its timetable':'')+(roadsOn&&roadAt?', roads at '+hm(roadAt):'')+'.'}
 function clock(){const p=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}).split(' ');$('#clock').innerHTML=p[0]+'<small>'+(p[1]||'')+'</small>'}
 const Q=new URLSearchParams(location.search),host=location.hostname,repo=location.pathname.split('/')[1];
 const FEED=Q.get('feed')||(host.endsWith('.github.io')&&repo?'https://raw.githubusercontent.com/'+host.split('.')[0]+'/'+repo+'/trains/':'');
@@ -291,6 +325,8 @@ async function pull(){if(!FEED)return;const now=Date.now()/1e3;let best=null;
 const SND={off:'Chimes off',oak:'Chimes: Oak Park',all:'Chimes: every stop'};
 function sndLabel(){const b=$('#snd'),live=sound!=='off'&&ac;b.textContent=sound!=='off'&&!ac?'Tap for chimes':SND[sound];b.setAttribute('aria-pressed',live?'true':'false')}
 function metLabel(){const b=$('#met');b.textContent=metraOn?'Metra on':'Metra off';b.setAttribute('aria-pressed',metraOn?'true':'false');document.body.classList.toggle('nometra',!metraOn);b.hidden=!HASM}
+function rdsLabel(){const b=$('#rds');b.textContent=roadsOn?'Traffic on':'Traffic off';b.setAttribute('aria-pressed',roadsOn?'true':'false');document.body.classList.toggle('noroads',!roadsOn)}
+$('#rds').onclick=()=>{roadsOn=!roadsOn;localStorage.setItem('l.roads',roadsOn?'on':'off');rdsLabel();VIEWS.forEach(paint);say();driving()};
 $('#met').onclick=()=>{metraOn=!metraOn;localStorage.setItem('l.metra',metraOn?'on':'off');if(!metraOn)for(const[k,p]of trains)if(p.m)trains.delete(k);metLabel();layout();feedAt=0;pull()};
 $('#snd').onclick=()=>{if(sound!=='off'&&!ac){}else sound=sound==='off'?'oak':sound==='oak'?'all':'off';localStorage.setItem('l.snd',sound);
   if(sound!=='off'){ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();chime(true)}sndLabel()};
@@ -298,10 +334,10 @@ async function awake(){try{if('wakeLock'in navigator&&!document.hidden)await nav
 document.addEventListener('visibilitychange',()=>{awake();if(!document.hidden)pull()});
 function layout(){VIEWS.forEach(fit);fitStrips()}
 buildStrips();layout();new ResizeObserver(layout).observe($('#board'));
-clock();sndLabel();metLabel();layout();awake();loop();pull();
+clock();sndLabel();metLabel();rdsLabel();layout();awake();loop();pull();
 setInterval(()=>{clock();boards()},1000);setInterval(pull,30000);setInterval(say,20000);
 setInterval(async()=>{try{const r=await fetch('version.json?'+Date.now(),{cache:'no-store'});if(r.ok&&(await r.json()).v>BUILD)location.reload()}catch(e){}},9e5);
-window.L={trains,rings,take,VIEWS,STRIPS};
+window.L={trains,rings,take,VIEWS,STRIPS};window.Lroads=()=>({n:ROADS?ROADS.length:0,v:roadV,lv:roadLv.length,at:roadAt});
 </script>
 </body>
 </html>
