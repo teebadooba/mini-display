@@ -59,3 +59,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/feeds.yml/dispatches" -f ref=main -f "inputs[after]=${{ github.run_id }}"
+      - name: Add yesterday to the data wall
+        if: steps.turn.outputs.others == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # after 5 am in Chicago the day before is settled; a run with nothing new to write saves nothing
+          if [ "$(TZ=America/Chicago date +%H)" -ge 5 ]; then
+            gh api -X POST "repos/${{ github.repository }}/actions/workflows/wall.yml/dispatches" -f ref=main || echo "the data wall could not be started"
+          fi

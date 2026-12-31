@@ -1,0 +1,50 @@
+# The data wall grows by one column a day: O'Hare weather and five Chicago teams. This job reads yesterday once a day and keeps the year files
+# (wall-data/2026.json, wall-data/2027.json and so on) on the branch "wall", where the page looks first. It never writes to main.
+# The first run starts that branch from main's wall-data folder. After that the branch is the master copy, and later edits to main's copy do not reach it.
+# GitHub's own timer has not started other jobs in this repository, so another job should start this one too. Extra runs are harmless: with nothing new to write
+# they save nothing. Two runs at once are safe: the one that loses the race reads the branch again and repeats its work.
+# It only runs while the repository is public, when these minutes are free.
+# To stop it: Actions, "Data wall", the "..." menu, Disable workflow. To start it again: enable it and press "Run workflow".
+name: Data wall
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 12 * * *"   # 6:23 am in Chicago in winter, 7:23 am in summer; the airport's summary for the day before is settled by 5 am
+permissions:
+  contents: write
+jobs:
+  grow:
+    if: github.repository_visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Add yesterday to the wall
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # the script and main's year files are set aside, because the folder is about to switch to the branch "wall"
+          keep=$(mktemp -d); cp relay/wall.py "$keep/"; mkdir "$keep/seed"; cp wall-data/*.json "$keep/seed/" || true
+          for try in 1 2 3; do
+            # an answer that cannot be read stops the job here; it is never taken for "no branch yet"
+            there=$(git ls-remote origin refs/heads/wall)
+            if [ -n "$there" ]; then
+              git fetch -q --depth 1 origin refs/heads/wall
+              git checkout -q -f -B wall FETCH_HEAD
+            else
+              echo "no branch \"wall\" yet, starting it from main's year files"
+              test -s "$keep/seed/2026.json"
+              git checkout -q -f --orphan "start-$try"
+              git rm -rfq --ignore-unmatch . && mkdir -p wall-data && cp "$keep"/seed/*.json wall-data/
+            fi
+            code=0; python3 "$keep/wall.py" --dir wall-data || code=$?
+            git add wall-data/*.json
+            if git diff --cached --quiet; then echo "nothing new"; exit $code; fi
+            git commit -q -m "Data wall, $(TZ=America/Chicago date +%F)"
+            # a plain push: if another run has just written, GitHub refuses it and the loop starts again from what that run wrote
+            if git push -q origin HEAD:refs/heads/wall; then echo "saved"; exit $code; fi
+            echo "another run got there first, or the push failed; trying again"; sleep 5
+          done
+          exit 1

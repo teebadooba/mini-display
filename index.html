@@ -37,7 +37,7 @@ dl{margin:14px 0 0}dt{font-weight:600;margin-top:14px}dd{margin:2px 0 0}
 ol{margin:10px 0 0;padding-left:22px;max-width:62ch}li{margin-top:6px}
 body.fill{overflow:hidden}body.fill #screen{position:fixed;inset:0;margin:auto;width:min(100vw,100dvh);height:min(100vw,100dvh);z-index:9;border-radius:0}body.fill::before{content:"";position:fixed;inset:0;background:#000;z-index:8}
 body.fill .age{position:fixed;left:10px;bottom:8px;margin:0;z-index:10;color:#8a8a94;font-size:12px;text-align:left;max-width:calc((100vw - min(100vw,100dvh))/2 - 20px);min-width:150px;text-shadow:0 0 4px #000}body.fill .age.old{color:#ffb454}
-.hint{margin:6px 0 0;font-size:14px;color:var(--soft,inherit);opacity:.8;max-width:60ch}body.fill.wide .age:not(.old){display:none}body.fill.wide .age{max-width:60vw;background:#000a;padding:2px 6px;border-radius:4px}
+.hint{margin:6px 0 0;font-size:14px;color:var(--soft,inherit);opacity:.8;max-width:60ch}body.fill.wide .age:not(.old),body.fill.extra .age{display:none}body.fill.wide .age{max-width:60vw;background:#000a;padding:2px 6px;border-radius:4px}
 #veil{position:absolute;pointer-events:none;display:none;border-radius:1.5%}body.fill #veil{position:fixed;z-index:9;border-radius:0}
 #veil.led{display:block;background:radial-gradient(circle at center,transparent 0 50%,#000 64%) 0 0/var(--d) var(--d)}
 #veil.crt{display:block;background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--d)*.62),#0007 calc(var(--d)*.62) var(--d));box-shadow:inset 0 0 calc(var(--d)*14) #000b}
@@ -61,6 +61,7 @@ body:not(.fill) .unit:not(.real) .shell{width:min(62vw,44dvh,300px);margin:auto;
 <h3>Score celebrations</h3><div id="cheers"></div>
 <small id="note">The line under the screen says when the feeds were last read. A page inside Claude can't fetch from other sites by itself, so each refresh is a short Claude run that reads the feeds and hands them to this page. Until the first one arrives it plays a saved copy of the real feeds, taken Monday, December 28, 2026 at 4:49 PM Central. The clock, the day and night map and its far-off clocks are always live. The weather menu changes the sky only. Chicago is set as home. Sound plays a short chime when one of your teams scores, when rain moves in and when the top headline changes, and stays quiet from 10 PM to 7 AM. Browsers only allow sound after a tap, so tap Sound again whenever the page reloads.</small><small id="ver" style="display:block;margin-top:8px;opacity:.7"></small></div>
 </div></section>
+<section class="band" style="padding-top:0"><div class="in"><h2>Extras</h2><p class="hint">Three additions to the display. Each is off until you switch it on here, and this device remembers it.</p><div id="extras"></div></div></section>
 <section class="band low"><div class="in two">
 <div><h2>What similar gadgets cost</h2><div id="bars"></div><small>Prices as listed December 26 to 28, 2026. The last bar is the screen board alone, at the top of its usual range. You would add a USB-C charger and a stand.</small></div>
 <div><h2>Where the live info comes from</h2><dl>
@@ -88,7 +89,7 @@ body:not(.fill) .unit:not(.real) .shell{width:min(62vw,44dvh,300px);margin:auto;
 <script>{
 const $=i=>document.getElementById(i),N=240,cv=$('screen'),g=cv.getContext('2d'),img=g.createImageData(N,N),px=new Uint32Array(img.data.buffer);
 const lut=new Uint32Array(65536);for(let i=0;i<65536;i++){const r=(i>>11)*255/31|0,G=(i>>5&63)*255/63|0,b=(i&31)*255/31|0;lut[i]=0xff000000|b<<16|G<<8|r}
-const BUILD=22;let M,cur=0,hr=-1,run=true,live=true,auto=true,arts=true,art=0,hold=0,since=0,last=0,mins=0,wide=false,ww=0,wh=240,seas='in',turn=0;const tiles=[],btn=[],kinds=[],names=[];let skip=new Set(),editing=false,railm=15,shuffle=false,order=[],picks=null;const shown=[new Set(),new Set()],prior=[];
+const BUILD=23;let M,cur=0,hr=-1,run=true,live=true,auto=true,arts=true,art=0,hold=0,since=0,last=0,mins=0,wide=false,ww=0,wh=240,seas='in',turn=0;const tiles=[],btn=[],kinds=[],names=[];let skip=new Set(),editing=false,railm=15,shuffle=false,order=[],picks=null;const shown=[new Set(),new Set()],prior=[];
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 const paint=(c,p)=>{const s=new Uint16Array(M.memory.buffer,p,N*N);for(let i=0;i<N*N;i++)px[i]=lut[s[i]];c.putImageData(img,0,0)};
 // the main screen: square, or wider when the wide set is on (the chosen tile shows the square part of the same picture)
@@ -102,11 +103,11 @@ let look=LOOKS.pixel;const table=(f,bias)=>{const t=new Uint32Array(65536);for(l
 const place=()=>{const v=$('veil'),f=document.body.classList.contains('fill'),r=cv.getBoundingClientRect();v.style.left=(f?r.left:cv.offsetLeft)+'px';v.style.top=(f?r.top:cv.offsetTop)+'px';v.style.width=r.width+'px';v.style.height=r.height+'px';v.style.setProperty('--d',r.width/cv.width+'px')};
 const wear=name=>{look=LOOKS[name]||LOOKS.pixel;if(look.f&&!look.a){look.a=table(look.f,look.dither?-look.dither:0);look.b=look.dither?table(look.f,look.dither):null}$('veil').className=look.veil||'';place();dim();if(!run&&M)show(1/30)};
 // the main screen: square, or wider when the wide set is on (the chosen tile shows the square part of the same picture)
-let big=img,bpx=px;const show=dt=>{const w=ww||N,h=ww?wh:N;if(big.width!==w||big.height!==h){big=w===N?img:g.createImageData(w,h);bpx=w===N?px:new Uint32Array(big.data.buffer)}const s=new Uint16Array(M.memory.buffer,M.tick(dt),w*h),A=look.a||lut,B=look.b;
+let big=img,bpx=px;const show=dt=>{if(onWall()&&!M.cheering_())return showWall(dt);const w=ww||N,h=ww?wh:N;if(big.width!==w||big.height!==h){big=w===N?img:g.createImageData(w,h);bpx=w===N?px:new Uint32Array(big.data.buffer)}const s=new Uint16Array(M.memory.buffer,M.tick(dt),w*h),A=look.a||lut,B=look.b;
  if(B)for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)bpx[i]=((x+y)&1?B:A)[s[i]];else for(let i=0;i<w*h;i++)bpx[i]=A[s[i]];g.putImageData(big,0,0);tiles[cur]?.putImageData(big,0,0)};
 const word=(p,n=40)=>{const u=new Uint8Array(M.memory.buffer,p,Math.min(n,M.memory.buffer.byteLength-p)),e=u.indexOf(0);return new TextDecoder().decode(u.slice(0,e<0?u.length:e))};
 const clock=()=>{const d=new Date();if(live)mins=d.getHours()*60+d.getMinutes();M.clock_(mins/60|0,mins%60,d.getSeconds(),d.getDay(),d.getMonth()+1,d.getDate());M.when(Date.now()/1e3|0,-d.getTimezoneOffset());if(hr!==(mins/60|0)){hr=mins/60|0;if(wxSet||!seen.hourly)M.sky_(+$('wx').value)}$('time').value=mins;$('tlab').textContent=new Date(2026,0,1,mins/60|0,mins%60).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
-const go=i=>{cur=(i+M.count())%M.count();M.pick(cur);since=0;const part=kinds[cur]?1:0;shown[part].add(names[cur]);prior[part]=cur;store('mode3',names[cur]);btn.forEach((b,k)=>b.setAttribute('aria-pressed',k===cur));if(!run){for(let k=0;k<60;k++)M.tick(1/30);show(1/30)}};
+const go=i=>{const all=names.length||M.count();cur=(i+all)%all;if(!onWall())M.pick(cur);since=0;const part=kinds[cur]?1:0;shown[part].add(names[cur]);prior[part]=cur;store('mode3',names[cur]);btn.forEach((b,k)=>b.setAttribute('aria-pressed',k===cur));if(!run){for(let k=0;k<60;k++)M.tick(1/30);show(1/30)}};
 const press=(id,on)=>$(id).setAttribute('aria-pressed',on);
 // ---- live data. Inside Claude a snapshot of the feeds is saved for this page (live/now) and arrives here; on an ordinary web host the page reads the feeds itself.
 // Either way the text a feed sent goes to the same readers the board uses. Nothing from a feed is ever put into the page as markup.
@@ -143,6 +144,70 @@ const feeds=()=>{setInterval(()=>{status();dim();const h=Date.now()/36e5|0;if(ho
   const tb=relay.endsWith('/data/live.json')?relay.slice(0,-14)+'trains/':'';if(tb)every(60,async()=>{const now=Date.now()/1e3,get=async n=>{try{const r=await fetch(tb+n,{cache:'no-store'});if(!r.ok)return null;const b=new Uint8Array(await r.arrayBuffer());return b.length<4e5?{b,at:+JSON.parse(new TextDecoder().decode(b)).at||0}:null}catch{return null}};let best=null;
    for(const back of[65,125,185]){const d=await get(String(Math.floor((now-back)/60)%60).padStart(2,'0')+'.json');if(d&&d.at>now-600&&d.at<now+600&&(!best||d.at>best.at))best=d;if(best&&best.at>now-150)break}
    if(!best)best=await get('now.json');if(best&&best.at>(seen.oakpark||0)&&best.at<now+600&&give(OPARK,best.b)){took('oakpark',best.at);status()}});every(300,async()=>{let k=0;for(let i=0;i<8;i++)k+=await pull(RADAR+i);if(k===8){took('radar',Date.now()/1e3|0);fresh()}})}};
+// ---- extras: the data wall (wall.js), sky and storm scenes (interrupt.js) and the sound pack (soundpack.js). All off until switched on in the settings.
+// A piece's files are fetched only once it is on, so with everything off the page asks for nothing new and draws nothing new.
+// ?extras=wall,storms,sound (or none) in the address, here or on the TV page around this one, sets the switches: for a screen with only a remote.
+const EXTRAS={wall:['Data wall','A mural of the year in Oak Park, one column a day: weather, daylight, the moon and the five teams. It joins the Info modes as a screen of its own, takes one minute of each round, and can be struck, ordered and shuffled like the others.'],
+ storms:['Sky and storm interruptions','Breaks in with a scene for a weather warning or something rare in the sky. A celebration and a scene never overlap: the later one waits, except that a tornado, severe thunderstorm or snow squall warning ends a celebration. This is a decoration, not a warning system. Keep phone alerts or a weather radio.'],
+ sound:['New sounds','Chiptune sounds in place of the chimes, played only while Sound is on. Team songs stay as they are. Quiet from 10 PM to 7 AM, like the chimes. With the storm scenes on as well, a tornado or severe thunderstorm warning sounds at any hour.']};
+const xs={wall:false,storms:false,sound:false},xbtn={},files={};let saySo=()=>{};
+const need=(f,name)=>files[f]=files[f]||new Promise((ok,no)=>{const s=document.createElement('script'),bad=()=>{s.remove();delete files[f];no(new Error(f))};s.src=f+'?v='+BUILD;s.onload=()=>window[name]?ok():bad();s.onerror=bad;document.head.append(s)});  // a file that arrives but is not the script does not count
+// the wall: one more mode after the program's own
+const WALLFOR=60,WALLNAME='Data wall',wallFrom=(()=>{const h=location.hostname,r=location.pathname.split('/').filter(Boolean)[0];return h.endsWith('.github.io')&&r?'https://raw.githubusercontent.com/'+h.split('.')[0]+'/'+r+'/wall/wall-data/':''})();let wall=null,wallReady=false,wallWait=0,wallAt=0,wallStamp='',wallTimer=0,wcv=null,wg=null;
+const onWall=()=>!!M&&cur>=M.count(),sheet=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const showWall=dt=>{const w=cv.width,h=cv.height;if(!wcv||wcv.width!==w||wcv.height!==h){wcv=sheet(w,h);wg=wcv.getContext('2d',{willReadFrequently:true})}
+ if(wall){wallWait=0;wallAt+=dt;try{wall.frame(wg,w,h,wallAt)}catch(e){console.error(e);wall=null;wallStamp='';wallReady=false;saySo('The data wall could not be drawn. It tries again within the hour.');return go(0)}}else{wg.fillStyle='#090d1f';wg.fillRect(0,0,w,h);if((wallWait+=dt)>8){wallWait=0;saySo('The data wall could not be loaded. It tries again within the hour.');return go(0)}}
+ if(look.f){const d=wg.getImageData(0,0,w,h),p=new Uint32Array(d.data.buffer);for(let i=0;i<p.length;i++){const c=p[i],B=look.b&&((i%w)+(i/w|0)&1);p[i]=(B?look.b:look.a)[(c&0xf8)<<8|(c>>5&0x7e0)|(c>>19&31)]}g.putImageData(d,0,0)}else g.drawImage(wcv,0,0);
+ tiles[cur]?.drawImage(cv,0,0)};
+// A year file is looked for first on the branch "wall", where the nightly job leaves it, then beside the page. null: there is no such year. undefined: the read failed, so the picture we have stays.
+const wallOne=async u=>{try{const r=await fetch(u,{cache:'no-store'});if(!r.ok)return r.status===404?null:undefined;const d=await r.json();return d&&d.days&&typeof d.days==='object'?d:undefined}catch{return undefined}};
+const wallYear=async y=>{let d=wallFrom?await wallOne(wallFrom+y+'.json'):null;if(d===undefined&&wall)return d;if(!d){const b=await wallOne('wall-data/'+y+'.json');d=b||(d===null?b:undefined)}return d};
+const wallLoad=async()=>{await need('wall.js','Wall');const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),y=+today.slice(0,4);
+ let d=await wallYear(y),prev=null;if(d===undefined&&wall)return;d=d||{year:y,days:{}};
+ if(Object.keys(d.days).length<60){prev=await wallYear(y-1);if(prev===undefined&&wall)return;prev=prev||null}  // for its first 60 days a new year hangs on the end of last year's wall
+ const s=JSON.stringify([d,prev,today]);if(s!==wallStamp){const w=Wall.create(d,sheet,{prev,today});w.frame(sheet(N,N).getContext('2d'),N,N,0);wall=w;wallStamp=s}wallReady=Object.keys(d.days).length+(prev?Object.keys(prev.days).length:0)>0;
+ const i=M.count();if(tiles[i]&&!onWall()){const c=sheet(N,N);wall.frame(c.getContext('2d'),N,N,wallAt);tiles[i].drawImage(c,0,0)}if(onWall()&&!run)show(1/30)};
+const wallRead=()=>wallLoad().catch(()=>saySo('The data wall could not be loaded. It tries again within the hour.'));
+const wallAdd=()=>{const i=M.count();if(btn[i])return;const b=document.createElement('button'),c=sheet(N,N),s=document.createElement('span');names[i]=s.textContent=WALLNAME;b.append(c,s);b.onclick=()=>editing?strike(i):picks?place_(i):pick(i);b.setAttribute('aria-pressed','false');
+ btn[i]=b;kinds[i]=0;tiles[i]=c.getContext('2d');$('info').append(b);wallRead();wallTimer=setInterval(wallRead,36e5)};
+const wallDrop=()=>{const i=M.count();if(!btn[i])return;const was=onWall();if(picks){const k=picks.indexOf(WALLNAME);if(k>=0){picks.splice(k,1);btn.forEach((b,j)=>{const n=picks.indexOf(names[j]);if(n>=0)b.dataset.n=n+1})}}
+ btn[i].remove();btn.length=names.length=kinds.length=tiles.length=i;clearInterval(wallTimer);shown[0].delete(WALLNAME);if(prior[0]===i)prior[0]=undefined;marks();if(was)go(0)};
+// the scenes: held back while a celebration is on, and a celebration held back while a scene is on (see loop)
+let over=false,scenesUp=false,trying='',heardScene='',lateTick=0;const sceneOn=()=>xs.storms&&!!window.Interrupts?.on();
+const scenes=()=>need('interrupt.js','Interrupts').then(()=>{if(!scenesUp){scenesUp=true;Interrupts.init({M,live:()=>direct&&xs.storms,screen:cv});
+ // a team's Try it, tapped while a scene is up: the scene makes way, unless it is a real warning. Without this the button would say that the picture is paused.
+ $('cheers').addEventListener('click',e=>{if(!/t$/.test(e.target.dataset?.cheer||'')||!sceneOn())return;const a=Interrupts.state().active;if(Interrupts.TRIGGERS[a.trigger].urgent&&!/^demo-/.test(a.key))return;Interrupts.hide();window.Cheers?.frame()},true)}});
+const SCENESOUND={tornado:'weather-warning',severe:'weather-warning',squall:'weather-warning',winter:'weather-warning',cold:'weather-warning',fog:'weather-watch',snow:'snow-start',aurora:'sky-event',iss:'sky-event',sky:'sky-event'};
+const sceneFrame=()=>{if(!xs.storms)return;try{
+ if(trying&&!M.cheering_()&&!window.Cheers?.state().active&&(!Interrupts.on()||/^demo-/.test(Interrupts.state().active?.key))){Interrupts.demo(trying);trying=''}
+ Interrupts.frame();if(++lateTick%900===0)lateShow(Interrupts.state().late);const a=Interrupts.on()?Interrupts.state().active:null,k=a?a.key:'';if(k===heardScene)return;heardScene=k;lateShow(Interrupts.state().late);if(!a||!packed()||!snd||document.hidden)return;
+ // the two warnings that may show at night are the only sounds that ignore the quiet hours
+ const name=SCENESOUND[a.trigger];if(name&&ac)sound(name,{force:!Interrupts.TRIGGERS[a.trigger].quiet&&!/^demo-/.test(k),cut:name==='weather-warning'})}catch(e){console.error(e);extra('storms',false);saySo('The scenes hit a fault and are off until the page reloads.')}};
+// the sound pack: it opens only through the Sound button, on the page's own audio
+let packUp=false,packHour=0,packTimer=0,lateShow=()=>{};const packed=()=>xs.sound&&packUp,packVol=()=>{const v=+store('x-vol');return v>=5&&v<=100?v/100:.65};  // .65 puts the new chimes level with the old ones (measured: both near -28 LUFS)
+const sound=(name,o)=>{if(ac.state==='running')return SoundPack.play(name,o);Promise.resolve(ac.resume?.()).then(()=>{if(snd&&packed())SoundPack.play(name,o)}).catch(()=>{})};  // audio the device put to sleep is woken first
+const cue=name=>{if(snd&&ac&&packed())sound(name)};
+const packOpen=()=>SoundPack.unlock(ac).then(ok=>{if(snd&&packed())ok?SoundPack.play('sound-on',{force:true}):chime([523,659,784,1047],true)});
+const packSwitch=()=>{if(xs.sound&&!packUp&&files['soundpack.js'])return;if(!packed())chime([523,659,784,1047],true);else if(snd)packOpen();else SoundPack.stop()};
+const packLoad=()=>need('soundpack.js','SoundPack').then(()=>{if(!packUp){SoundPack.configure({gate:()=>snd&&xs.sound&&!M.cheering_(),awake:()=>Date.now()-touched<=6e5});SoundPack.setQuietHours(22,7,'silent');packUp=true}SoundPack.setMaster(packVol());
+   clearInterval(packTimer);if(!xs.sound)return;packHour=new Date().getHours();packTimer=setInterval(()=>{const h=new Date().getHours();if(h!==packHour){packHour=h;if(!document.hidden)cue('hour')}},1000);if(snd&&ac&&xs.sound)packOpen()});
+const packListen=now=>{now.snow=M.wxnow()===3;const was=heard;if(now.mine>was.mine)cue('score-any');else if(now.snow&&was.snow===false)cue('snow-start');else if(now.wet&&!was.wet&&!now.snow)cue('rain-start');else if(was.wet&&!now.wet&&!was.snow)cue('rain-end');else if(now.top&&now.top!==was.top)cue('headline');if(now.top&&now.top!==was.top)speak(now.top)};
+const extra=(k,on)=>{xs[k]=on;xbtn[k]?.setAttribute('aria-pressed',on);const oops=()=>saySo(EXTRAS[k][0]+' could not be loaded. Switch it off and on to try again.');
+ if(k==='wall')on?wallAdd():wallDrop();
+ if(k==='storms'){$('scenetry').style.display=$('latenote').style.display=on?'':'none';if(on)scenes().then(()=>lateShow(Interrupts.state().late)).catch(oops);else{trying='';heardScene='';window.Interrupts?.hide()}}
+ if(k==='sound'){$('volrow').style.display=on?'':'none';if(on){$('x-vol').value=Math.round(packVol()*100);packLoad().catch(oops);if(!snd)saySo('New sounds play once Sound is on. Tap Sound, above.')}else{clearInterval(packTimer);window.SoundPack?.stop()}}};
+const startExtras=()=>{const el=(t,p,...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e},box=$('extras'),news=el('p',{className:'hint'});news.setAttribute('role','status');saySo=t=>{news.textContent=t};
+ const pickScene=el('select',{id:'x-scene'}),tryit=el('button',{id:'x-try',textContent:'Try it'}),late=el('button',{id:'x-late',textContent:'Late sky events tonight'}),vol=el('input',{id:'x-vol',type:'range',min:'5',max:'100',step:'5'}),volrow=el('label',{className:'row',id:'volrow',style:'display:none'},'Volume of the new sounds ',vol);
+ late.setAttribute('aria-pressed','false');late.onclick=()=>{if(window.Interrupts?.lateSky)lateShow(Interrupts.lateSky(!Interrupts.state().late))};lateShow=on=>late.setAttribute('aria-pressed',!!on);
+ vol.oninput=()=>{store('x-vol',vol.value);window.SoundPack?.setMaster(packVol())};vol.onchange=()=>cue('headline');pickScene.setAttribute('aria-label','Scene to try');
+ ['tornado','severe','winter','squall','fog','cold','snow','lightning','iss','aurora','meteor','saturn','jupiter','mars','pairing','moon','twilight'].forEach(n=>pickScene.add(new Option(n==='iss'?'space station':n,n)));
+ tryit.onclick=()=>{trying=pickScene.value;saySo('')};
+ for(const k in EXTRAS){const b=xbtn[k]=el('button',{id:'x-'+k,textContent:EXTRAS[k][0]});b.setAttribute('aria-pressed','false');b.onclick=()=>{saySo('');store('x-'+k,xs[k]?'0':'1');extra(k,!xs[k]);if(k==='wall'&&xs.wall){arrange();marks()}};box.append(el('div',{className:'row'},b),el('p',{className:'hint',textContent:EXTRAS[k][1]}));
+  if(k==='storms')box.append(el('div',{className:'row',id:'scenetry',style:'display:none'},pickScene,tryit,late),el('p',{className:'hint',id:'latenote',style:'display:none',textContent:'A few sky events in 2027 fall wholly between 11 PM and 7 AM, when the scenes keep quiet. Late sky events tonight lets tonight\'s one show, and switches itself off at noon.'}));
+  if(k==='sound')box.append(volrow)}box.append(news);
+ let asked=new URLSearchParams(location.search).get('extras');try{if(asked===null&&parent!==window)asked=new URLSearchParams(parent.location.search).get('extras')}catch{}
+ if(asked!==null){const l=asked.split(',');for(const k in xs)store('x-'+k,l.includes(k)?'1':'0')}
+ for(const k in xs)if(store('x-'+k)==='1')extra(k,true)};
 // ---- sound: a chime when one of your teams scores, when rain moves in and when the top headline changes. Quiet at night.
 let ac=null,snd=false,say=false,heard=null;
 // quiet at night, unless someone has touched the screen in the last ten minutes
@@ -156,7 +221,7 @@ const effects=()=>{const s=M.sfx_?.()||0;if(!s||!snd||!fx||!ac||quiet()||documen
 const chime=(notes,even)=>{if(!snd||!ac||(quiet()&&!even))return;ac.resume?.();notes.forEach((f,i)=>note(f,i*.15,.55))};
 const speak=(t,even)=>{if(!say||!snd||!t||(quiet()&&!even)||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(t);u.rate=.95;speechSynthesis.speak(u)}catch{}};
 const listen=()=>{const now={mine:M.mine_(),wet:M.wet_(),top:word(M.news_(0),100)};
- if(heard){if(now.mine>heard.mine)chime([523,659,784,1047]);else if(now.wet&&!heard.wet)chime([440,392,330]);else if(now.top&&now.top!==heard.top)chime([880,988]);if(now.top&&now.top!==heard.top)speak(now.top)}heard=now};
+ if(heard&&packed())packListen(now);else if(heard){if(now.mine>heard.mine)chime([523,659,784,1047]);else if(now.wet&&!heard.wet)chime([440,392,330]);else if(now.top&&now.top!==heard.top)chime([880,988]);if(now.top&&now.top!==heard.top)speak(now.top)}heard=now};
 // The news bulletin: a short spoken newscast (a podcast episode's sound file), played when a new one comes out and whenever you ask.
 // The refresh job finds where the newest one is. It plays only while Sound is on, and not in the quiet hours.
 let casts={},castKind='',castAt=0,radio=null;const HUSH='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
@@ -178,7 +243,7 @@ const pick=i=>{hold=HOLD;go(i)};
 // After a round of info modes comes one break: art and games, and seasonal modes when they are switched in, take turns.
 // Your own order is a list of titles; modes it does not name follow in their usual order.
 const rank=i=>{const r=order.indexOf(names[i]);return r<0?order.length+i:r},ranked=l=>l.sort((x,y)=>rank(x)-rank(y));
-const of=k=>{const l=kinds.map((v,i)=>v===k&&!skip.has(names[i])?i:-1).filter(i=>i>=0);return shuffle?l:ranked(l)};
+const of=k=>{const l=kinds.map((v,i)=>v===k&&!skip.has(names[i])&&(i<M.count()||wallReady)?i:-1).filter(i=>i>=0);return shuffle?l:ranked(l)};
 // Shuffle draws from whatever has not shown yet this round (part 0: info, part 1: the breaks), and never the one that part showed last if there is another.
 const draw=(list,part)=>{let left=list.filter(i=>!shown[part].has(names[i]));if(!left.length){list.forEach(i=>shown[part].delete(names[i]));left=list}const other=left.filter(i=>i!==prior[part]),from=other.length?other:left;go(from[Math.random()*from.length|0])};
 const arrange=()=>ranked([...btn.keys()]).forEach(i=>$(['info','art','season'][kinds[i]]).append(btn[i]));
@@ -187,12 +252,12 @@ const ordered=()=>{$('noorder').hidden=!order.length},shuffled=()=>{press('shuff
 const ordering=(on,save=true)=>{if(!on&&picks&&save&&picks.length){order=picks;store('order',JSON.stringify(order));arrange()}picks=on?[]:null;btn.forEach(b=>delete b.dataset.n);press('reorder',on);document.body.classList.toggle('reorder',on);$('reorder').textContent=on?'Done ordering':'Set your own order';$('ordernote').hidden=!on;ordered()};
 const place_=i=>{if(!picks.includes(names[i]))btn[i].dataset.n=picks.push(names[i])};
 const striking=on=>{editing=on;press('strike',on);document.body.classList.toggle('strike',on);$('strike').textContent=on?'Done choosing':'Choose what is in the rotation'};
-const strike=i=>{const n=names[i];skip.has(n)?skip.delete(n):skip.add(n);store('skip',JSON.stringify([...skip]));marks()},marks=()=>{btn.forEach((b,i)=>{b.classList.toggle('out',skip.has(names[i]));b.title=skip.has(names[i])?'Struck from the rotation':''});$('allin').hidden=!skip.size};
+const strike=i=>{const n=names[i];skip.has(n)?skip.delete(n):skip.add(n);store('skip',JSON.stringify([...skip]));marks()},marks=()=>{btn.forEach((b,i)=>{b.classList.toggle('out',skip.has(names[i]));b.title=skip.has(names[i])?'Struck from the rotation':''});$('allin').hidden=!names.some(n=>skip.has(n))};
 const onward=()=>{const info=of(0),a=arts?of(1):[],s=seas==='off'?[]:of(2).filter(i=>seas==='all'||M.season_(i));if(!info.length&&!a.length&&!s.length)return;  // everything struck: stay put
  if(shuffle){const pool=[...a,...s];if(info.length&&(!pool.length||info.some(i=>!shown[0].has(names[i]))))return draw(info,0);shown[0].clear();return draw(pool,1)}
  if(info.length){const at=info.indexOf(cur),was=kinds[cur]===0?info.findIndex(i=>rank(i)>rank(cur)):0;if(at<0&&was>=0)return go(info[was]);if(at>=0&&at<info.length-1)return go(info[at+1]);if(!a.length&&!s.length)return go(info[0])}
  turn++;const from=s.length&&(turn&1||!a.length)?s:a;art=(art+1)%1e6;store('art',art);go(from[(a.length&&s.length?art>>1:art+from.length-1)%from.length])};
-const loop=t=>{requestAnimationFrame(loop);if(t-last<30)return;const dt=Math.min((t-last)/1000,.05);last=t;if(!run)return;clock();since+=dt;window.Cheers?.frame();if(M.cheering_())since-=dt;else if(hold>0)hold-=dt;else if(auto&&since>(kinds[cur]===0?LOOP:ART))onward();show(dt);effects()};
+const loop=t=>{requestAnimationFrame(loop);if(t-last<30)return;const dt=Math.min((t-last)/1000,.05);last=t;if(!run){if(scenesUp)sceneFrame();return}clock();since+=dt;if(!sceneOn()||window.Cheers?.state().active)window.Cheers?.frame();if(scenesUp)sceneFrame();if(over!==(onWall()||sceneOn()))document.body.classList.toggle('extra',over=!over);if(M.cheering_()||sceneOn())since-=dt;else if(hold>0)hold-=dt;else if(auto&&since>(onWall()?WALLFOR:kinds[cur]===0?LOOP:ART))onward();show(dt);effects()};
 const leave=()=>{document.body.classList.remove('fill');store('fill','0');fit();dim();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
 let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add('idle'),3000)};
 (async()=>{
@@ -200,6 +265,7 @@ let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idl
  const {instance}=await WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:new Proxy({},{get:()=>()=>0})});
  M=instance.exports;M._initialize?.();M.start(Date.now()&0x7fffffff);window.Cheers?.init({M,give:(k,b)=>give(k,b,1),audio:()=>snd&&ac?ac:null,live:()=>direct,box:$('cheers'),tap:$('snd'),screen:document.querySelector('canvas'),word:p=>word(p,400)});$('wx').value=M.wxnow();clock();
  for(let i=0;i<M.count();i++){const b=document.createElement('button'),c=document.createElement('canvas'),s=document.createElement('span');c.width=c.height=N;names[i]=s.textContent=word(M.title(i));b.append(c,s);b.onclick=()=>editing?strike(i):picks?place_(i):pick(i);btn[i]=b;kinds[i]=M.kind_(i);$(['info','art','season'][kinds[i]]).append(b);M.pick(i);let p;for(let k=0;k<(i===7?150:75);k++)p=M.tick(1/30);tiles[i]=c.getContext('2d');paint(tiles[i],p)}
+ try{startExtras()}catch(e){console.error(e)}
  $('ver').textContent='Version '+BUILD;$('look').value=LOOKS[store('look')]?store('look'):'pixel';wear($('look').value);$('look').onchange=e=>{store('look',e.target.value);wear(e.target.value)};new ResizeObserver(place).observe(cv);addEventListener('scroll',()=>document.body.classList.contains('fill')&&place());
  art=+(store('art')??0)||0;seas=SEAS[store('seas')]?store('seas'):'in';$('seas').textContent=SEAS[seas];
  $('seas').onclick=()=>{seas={in:'all',all:'off',off:'in'}[seas];store('seas',seas);$('seas').textContent=SEAS[seas]};
@@ -228,7 +294,7 @@ let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idl
  $('real').onclick=()=>press('real',$('unit').classList.toggle('real'));
  $('fill').onclick=()=>{document.body.classList.add('fill');store('fill','1');fit();dim();wake();awake();const de=document.documentElement;try{(de.requestFullscreen||de.webkitRequestFullscreen)?.call(de)?.catch?.(()=>{})}catch{}};
  $('out').onclick=leave;addEventListener('pointermove',wake);addEventListener('pointerdown',wake);addEventListener('pointerdown',()=>touched=Date.now(),true);addEventListener('resize',fit);document.addEventListener('fullscreenchange',fit);document.addEventListener('visibilitychange',()=>{awake();if(snd)ac?.resume?.()});
- $('snd').onclick=()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}try{if(!radio){radio=new Audio();radio.onended=radio.onpause=radio.onplaying=castBtn;radio.src=HUSH;radio.play().catch(()=>{})}}catch{}try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume?.()}catch{}snd=!snd&&!!ac;if(!snd&&say){say=false;press('say',false)}if(!snd)radio?.pause();press('snd',snd);chime([523,659,784,1047],true)};
+ $('snd').onclick=()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}try{if(!radio){radio=new Audio();radio.onended=radio.onpause=radio.onplaying=castBtn;radio.src=HUSH;radio.play().catch(()=>{})}}catch{}try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume?.()}catch{}snd=!snd&&!!ac;if(!snd&&say){say=false;press('say',false)}if(!snd)radio?.pause();press('snd',snd);packSwitch()};
  fx=store('fx')!=='0';press('fx',fx);$('fx').onclick=()=>{fx=!fx;store('fx',fx?'1':'0');press('fx',fx);if(fx&&!snd)$('snd').onclick();else if(fx)FX[0]()};
  $('say').onclick=()=>{say=!say;if(say&&!snd)$('snd').onclick();say=say&&snd;press('say',say);if(say)speak(word(M.news_(0),100),true);else window.speechSynthesis?.cancel()};
  cv.onclick=e=>{const r=cv.getBoundingClientRect();pick(cur+(e.clientX<r.left+r.width/2?-1:1))};
