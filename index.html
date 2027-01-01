@@ -89,7 +89,7 @@ body:not(.fill) .unit:not(.real) .shell{width:min(62vw,44dvh,300px);margin:auto;
 <script>{
 const $=i=>document.getElementById(i),N=240,cv=$('screen'),g=cv.getContext('2d'),img=g.createImageData(N,N),px=new Uint32Array(img.data.buffer);
 const lut=new Uint32Array(65536);for(let i=0;i<65536;i++){const r=(i>>11)*255/31|0,G=(i>>5&63)*255/63|0,b=(i&31)*255/31|0;lut[i]=0xff000000|b<<16|G<<8|r}
-const BUILD=24;let M,cur=0,hr=-1,run=true,live=true,auto=true,arts=true,art=0,hold=0,since=0,last=0,mins=0,wide=false,ww=0,wh=240,seas='in',turn=0;const tiles=[],btn=[],kinds=[],names=[];let skip=new Set(),editing=false,railm=15,shuffle=false,order=[],picks=null;const shown=[new Set(),new Set()],prior=[];
+const BUILD=25;let M,cur=0,hr=-1,run=true,live=true,auto=true,arts=true,art=0,hold=0,since=0,last=0,mins=0,wide=false,ww=0,wh=240,seas='in',turn=0;const tiles=[],btn=[],kinds=[],names=[];let skip=new Set(),editing=false,railm=15,shuffle=false,order=[],picks=null;const shown=[new Set(),new Set()],prior=[];
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 const paint=(c,p)=>{const s=new Uint16Array(M.memory.buffer,p,N*N);for(let i=0;i<N*N;i++)px[i]=lut[s[i]];c.putImageData(img,0,0)};
 // the main screen: square, or wider when the wide set is on (the chosen tile shows the square part of the same picture)
@@ -103,7 +103,7 @@ let look=LOOKS.pixel;const table=(f,bias)=>{const t=new Uint32Array(65536);for(l
 const place=()=>{const v=$('veil'),f=document.body.classList.contains('fill'),r=cv.getBoundingClientRect();v.style.left=(f?r.left:cv.offsetLeft)+'px';v.style.top=(f?r.top:cv.offsetTop)+'px';v.style.width=r.width+'px';v.style.height=r.height+'px';v.style.setProperty('--d',r.width/cv.width+'px')};
 const wear=name=>{look=LOOKS[name]||LOOKS.pixel;if(look.f&&!look.a){look.a=table(look.f,look.dither?-look.dither:0);look.b=look.dither?table(look.f,look.dither):null}$('veil').className=look.veil||'';place();dim();if(!run&&M)show(1/30)};
 // the main screen: square, or wider when the wide set is on (the chosen tile shows the square part of the same picture)
-let big=img,bpx=px;const show=dt=>{show0(dt);if(xs.frog)frogOn(dt)},show0=dt=>{if(onWall()&&!M.cheering_())return showWall(dt);const w=ww||N,h=ww?wh:N;if(big.width!==w||big.height!==h){big=w===N?img:g.createImageData(w,h);bpx=w===N?px:new Uint32Array(big.data.buffer)}const s=new Uint16Array(M.memory.buffer,M.tick(dt),w*h),A=look.a||lut,B=look.b;
+let big=img,bpx=px,raw=null,rawW=0;const show=dt=>{show0(dt);if(xs.pals)palsOn(dt);if(xs.frog)frogOn(dt)},show0=dt=>{if(onWall()&&!M.cheering_())return showWall(dt);const w=ww||N,h=ww?wh:N;if(big.width!==w||big.height!==h){big=w===N?img:g.createImageData(w,h);bpx=w===N?px:new Uint32Array(big.data.buffer)}const s=raw=new Uint16Array(M.memory.buffer,M.tick(dt),w*h),A=look.a||lut,B=look.b;rawW=w;
  if(B)for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)bpx[i]=((x+y)&1?B:A)[s[i]];else for(let i=0;i<w*h;i++)bpx[i]=A[s[i]];g.putImageData(big,0,0);tiles[cur]?.putImageData(big,0,0)};
 const word=(p,n=40)=>{const u=new Uint8Array(M.memory.buffer,p,Math.min(n,M.memory.buffer.byteLength-p)),e=u.indexOf(0);return new TextDecoder().decode(u.slice(0,e<0?u.length:e))};
 const clock=()=>{const d=new Date();if(live)mins=d.getHours()*60+d.getMinutes();M.clock_(mins/60|0,mins%60,d.getSeconds(),d.getDay(),d.getMonth()+1,d.getDate());M.when(Date.now()/1e3|0,-d.getTimezoneOffset());if(hr!==(mins/60|0)){hr=mins/60|0;if(wxSet||!seen.hourly)M.sky_(+$('wx').value)}$('time').value=mins;$('tlab').textContent=new Date(2026,0,1,mins/60|0,mins%60).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
@@ -124,12 +124,12 @@ const status=()=>{const t=$('age'),at=Object.values(seen);
 const took=(n,at)=>{seen[n]=at;if(n==='hourly'){M.own_();hourOf=Date.now()/36e5|0}};
 const fresh=()=>{if(!wxSet)$('wx').value=M.wxnow();listen();status();if(!run)show(1/30)};
 const take=d=>{if(!d||typeof d!=='object')return;let any=false;const ok=f=>f&&typeof f==='object'&&typeof f.at==='number'&&f.at<Date.now()/1e3+600;
- for(const n in KIND){const f=d[n];if(!ok(f)||typeof f.body!=='string'||f.body.length>4e5||!(f.at>(seen[n]||0)))continue;const b=utf.encode(f.body);if(n==='hourly')hourBody=b;if(give(KIND[n],b)){took(n,f.at);any=true}if(n==='extra')try{const j=JSON.parse(f.body);lakeSaid=j.lake&&typeof j.lake==='object'?j.lake:null;lakeAt=+j.kat||f.at;heardCast(j.cast)}catch{}}
+ for(const n in KIND){const f=d[n];if(!ok(f)||typeof f.body!=='string'||f.body.length>4e5||!(f.at>(seen[n]||0)))continue;const b=utf.encode(f.body);if(n==='hourly')hourBody=b;if(give(KIND[n],b)){took(n,f.at);any=true;if(n==='obs')heardObs(f.body)}if(n==='extra')try{const j=JSON.parse(f.body);lakeSaid=j.lake&&typeof j.lake==='object'?j.lake:null;lakeAt=+j.kat||f.at;heardCast(j.cast)}catch{}}
  const r=d.radar;if(ok(r)&&r.at>(seen.radar||0)&&Array.isArray(r.png)&&r.png.length===8){let k=0;r.png.forEach((x,i)=>{try{k+=give(RADAR+i,Uint8Array.from(atob(x),c=>c.charCodeAt(0)))}catch{}});if(k===8){took('radar',r.at);any=true}}
  if(any)fresh()};
 let where=null;const addr=()=>where=where||(async()=>{await pull(0);await pull(1)})().finally(()=>{if(!word(M.url_(3),400))where=null});  // the weather service says where home's forecasts live; ask once
 const pull=async(k,n)=>{if(k>1&&k<5&&!word(M.url_(k),400))await addr().catch(()=>{});const u=word(M.url_(k),400);if(!u)return 0;
- const r=await fetch(u,{cache:'no-store'});if(!r.ok)return 0;const b=new Uint8Array(await r.arrayBuffer());if(n==='hourly')hourBody=b;const ok=give(k,b,1);if(ok&&n){took(n,Date.now()/1e3|0);fresh()}if(ok&&k>4&&k<9)window.Cheers?.board(n,b);return ok};
+ const r=await fetch(u,{cache:'no-store'});if(!r.ok)return 0;const b=new Uint8Array(await r.arrayBuffer());if(n==='hourly')hourBody=b;const ok=give(k,b,1);if(ok&&n){took(n,Date.now()/1e3|0);fresh()}if(ok&&n==='obs')heardObs(b);if(ok&&k>4&&k<9)window.Cheers?.board(n,b);return ok};
 const every=(secs,fn)=>{const turn=()=>fn().catch(()=>{}).finally(()=>setTimeout(turn,secs*1e3));turn()};
 const feeds=()=>{setInterval(()=>{status();dim();const h=Date.now()/36e5|0;if(hourBody&&h!==hourOf){hourOf=h;give(3,hourBody);if(!wxSet)$('wx').value=M.wxnow()}},30000);status();
  if(window.claude?.use){const wait=setTimeout(()=>{late=!Object.keys(seen).length;status()},10000);
@@ -151,8 +151,9 @@ const EXTRAS={wall:['Data wall','A mural of the year in Oak Park, one column a d
  storms:['Sky and storm interruptions','Breaks in with a scene for a weather warning or something rare in the sky. A celebration and a scene never overlap: the later one waits, except that a tornado, severe thunderstorm or snow squall warning ends a celebration. This is a decoration, not a warning system. Keep phone alerts or a weather radio.'],
  sound:['New sounds','Chiptune sounds in place of the chimes, played only while Sound is on. Team songs stay as they are. Quiet from 10 PM to 7 AM, like the chimes. With the storm scenes on as well, a tornado or severe thunderstorm warning sounds at any hour.'],
  lake:['Lake and river','A living picture of the river mouth and Lake Michigan. The sun and the moon rise over the water at their true times, and the waves, wind, water temperature and any lake warning come from the same lake report as the Lake Michigan screen. It joins the Info modes as a screen of its own for 45 seconds of each round, and sits the round out while there is no lake report from the last three hours. A boat run with the bridge lifting shows only on a day the city has scheduled one. No big ships yet: there is no live source for them.'],
- frog:['The frog','A small tomato frog who lives at the bottom of the screen, on every mode. He hides under a leaf in rain, digs in when it snows, basks when it is sunny, sleeps from 10 PM to 6 AM and does something odd every few minutes. He steps off for a celebration or a storm scene, sits in the ticker where there is one, and anywhere else moves or ducks rather than sit on words.']};
-const xs={wall:false,storms:false,sound:false,lake:false,frog:false},xbtn={},files={};let saySo=()=>{};
+ frog:['The frog','A small tomato frog who lives at the bottom of the screen, on every mode. He hides under a leaf in rain, digs in when it snows, basks when it is sunny, sleeps from 10 PM to 6 AM and does something odd every few minutes. He steps off for a celebration or a storm scene, sits in the ticker where there is one, and anywhere else moves or ducks rather than sit on words.'],
+ pals:['More creatures','Friends for the frog, each at home on a screen of its own. A heron keeps a post on the Lake and river screen, a rat lives in the steelwork under the station on L trains, and a moth comes to the lamp on Bonsai, Baker Street and Night train once it is lit. Each keeps its own hours and minds the weather.']};
+const xs={wall:false,storms:false,sound:false,lake:false,frog:false,pals:false},xbtn={},files={};let saySo=()=>{};
 const need=(f,name)=>files[f]=files[f]||new Promise((ok,no)=>{const s=document.createElement('script'),bad=()=>{s.remove();delete files[f];no(new Error(f))};s.src=f+'?v='+BUILD;s.onload=()=>window[name]?ok():bad();s.onerror=bad;document.head.append(s)});  // a file that arrives but is not the script does not count
 // extra screens: more modes after the program's own. They keep this order whatever order they were switched on in; xm[j] is mode number M.count()+j.
 const XORDER=['wall','lake'],xm=[],xat=k=>{const j=xm.findIndex(x=>x.k===k);return j<0?-1:M.count()+j};
@@ -184,7 +185,7 @@ const wallDrop=()=>{if(xat('wall')<0)return;xDrop('wall');clearInterval(wallTime
 // It asks for nothing but its own file and the list of the city's boat runs. No big ships: there is no live source for them yet, so the list it is given is empty.
 const LAKEFOR=45,LAKENAME='Lake and river';let lakeSaid=null,lakeAt=0,lakeScene=null,lakeRuns=[],lakeDemo='',lakeDemoEnd=0,lakeWait=0,lakeTimer=0;
 const shownAt=()=>{const d=new Date();if(!live)d.setHours(mins/60|0,mins%60);return d.getTime()};  // the moment on show: now, or the time slider's
-const lakeEnv=()=>{const ms=shownAt();return{ms,wx:M.wxnow(),busy:false,lake:lakeSaid,lakeAt:lakeAt?ms/1e3-Math.max(0,Date.now()/1e3-lakeAt):0,runs:lakeRuns,ships:[],demo:lakeDemo&&Date.now()<lakeDemoEnd?lakeDemo:''}};  // the report keeps its real age when the slider moves the clock
+const lakeEnv=()=>{const ms=shownAt();return{ms,wx:M.wxnow(),busy:false,lake:lakeSaid,lakeAt:lakeAt?ms/1e3-Math.max(0,Date.now()/1e3-lakeAt):0,runs:lakeRuns,ships:[],demo:lakeDemo&&Date.now()<lakeDemoEnd?lakeDemo:'',pals:xs.pals}};  // the report keeps its real age when the slider moves the clock
 const lakeReady=()=>!!lakeScene&&!!lakeSaid&&Date.now()/1e3-lakeAt<10800;
 const lakePaint=(dt,w,h)=>{
  if(lakeScene){lakeWait=0;try{lakeScene.frame(wg,w,h,dt,lakeEnv())}catch(e){console.error(e);lakeScene=null;saySo('The lake scene could not be shown. Switch it off and on to try again.');go(0);return false}}
@@ -197,6 +198,14 @@ const lakeDrop=()=>{xDrop('lake');clearInterval(lakeTimer);lakeDemo=''};
 // Where a ticker runs along the bottom he sits in it, since words only pass through there; anywhere else he looks at his corner first and moves or ducks if it holds words.
 let frog=null;const tone=(r,g,b,x,y)=>{const c=(look.b&&(x+y)&1?look.b:look.a)[(r&0xf8)<<8|(g&0xfc)<<3|b>>3];return[c&255,c>>8&255,c>>16&255]};
 const frogOn=dt=>{if(!frog)return;try{frog.frame(g,cv.width,cv.height,dt,{ms:shownAt(),wx:M.wxnow(),busy:!!M.cheering_()||sceneOn()||!!window.Cheers?.state().active,tone:look.a?tone:undefined,band:ww&&!onWall()?wh-N:0})}catch(e){console.error(e);frog=null;extra('frog',false);saySo('The frog hit a fault and is off until the page reloads.')}};
+// more creatures: each is at home on one or more modes and is drawn over that mode's square, after the picture and under the frog, never into the small pictures
+// (the heron is part of the lake scene itself). at() gives them the mode's own colours, before any colour look, so a lit lamp or a passing train is seen without reading the canvas back.
+let pals=null,palOn='',tempF=null;const PALS=[['rat.js','Rat'],['moth.js','Moth']];
+const at=(x,y)=>{const c=raw&&x>=0&&y>=0&&x<N&&y<N&&rawW>=N?raw[(y|0)*rawW+(x|0)]:0;return[(c>>11)*255/31|0,(c>>5&63)*255/63|0,(c&31)*255/31|0]};
+const heardObs=b=>{try{const t=JSON.parse(typeof b==='string'?b:new TextDecoder().decode(b))?.properties?.temperature?.value;if(typeof t==='number'&&t>-60&&t<60)tempF=t*9/5+32}catch{}};
+const palsOn=dt=>{const n=names[cur],p=pals&&!onWall()&&!M.cheering_()&&!sceneOn()&&!window.Cheers?.state().active?pals[n]:null;if(!p){palOn='';return}const fresh=palOn!==n;palOn=n;
+ try{p.frame(g,dt,{ms:shownAt(),wx:M.wxnow(),temp:tempF??(typeof lakeSaid?.a==='number'?lakeSaid.a:null),mode:n,fresh,at,tone:look.a?tone:undefined})}catch(e){console.error(e);pals=null;extra('pals',false);saySo('The creatures hit a fault and were switched off. Switch them on again to bring them back.')}};
+const palsAdd=oops=>Promise.all(PALS.map(([f,n])=>need(f,n))).then(()=>{if(!pals){const made={},seed=Date.now()&0x7fffffff;PALS.forEach(([f,n],i)=>{const c=window[n].create({seed:seed+i*7919});window[n].HOMES.forEach(h=>made[h]=c)});pals=made}if(!run)show(1/30)}).catch(oops);
 // the scenes: held back while a celebration is on, and a celebration held back while a scene is on (see loop)
 let over=false,scenesUp=false,trying='',heardScene='',lateTick=0;const sceneOn=()=>xs.storms&&!!window.Interrupts?.on();
 const scenes=()=>need('interrupt.js','Interrupts').then(()=>{if(!scenesUp){scenesUp=true;Interrupts.init({M,live:()=>direct&&xs.storms,screen:cv});
@@ -221,6 +230,7 @@ const extra=(k,on)=>{xs[k]=on;xbtn[k]?.setAttribute('aria-pressed',on);const oop
  if(k==='wall')on?wallAdd():wallDrop();
  if(k==='lake'){$('laketry').style.display=on?'':'none';on?lakeAdd():lakeDrop()}
  if(k==='frog'){$('frogtry').style.display=on?'':'none';if(on)need('frog.js','Frog').then(()=>{frog=frog||Frog.create({seed:Date.now()&0x7fffffff});if(!run)show(1/30)}).catch(oops);else if(!run&&M)show(1/30)}
+ if(k==='pals'){$('palstry').style.display=on?'':'none';if(on)palsAdd(oops);else{palOn='';if(!run&&M)show(1/30)}}
  if(k==='storms'){$('scenetry').style.display=$('latenote').style.display=on?'':'none';if(on)scenes().then(()=>lateShow(Interrupts.state().late)).catch(oops);else{trying='';heardScene='';window.Interrupts?.hide()}}
  if(k==='sound'){$('volrow').style.display=on?'':'none';if(on){$('x-vol').value=Math.round(packVol()*100);packLoad().catch(oops);if(!snd)saySo('New sounds play once Sound is on. Tap Sound, above.')}else{clearInterval(packTimer);window.SoundPack?.stop()}}};
 const startExtras=()=>{const el=(t,p,...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e},box=$('extras'),news=el('p',{className:'hint'});news.setAttribute('role','status');saySo=t=>{news.textContent=t};
@@ -232,12 +242,18 @@ const startExtras=()=>{const el=(t,p,...c)=>{const e=Object.assign(document.crea
  const lakePick=el('select',{id:'x-lakedemo'}),lakeTry=el('button',{id:'x-laketry',textContent:'Show me'}),frogPick=el('select',{id:'x-frogact'}),frogTry=el('button',{id:'x-frogtry',textContent:'Do it'});lakePick.setAttribute('aria-label','Lake preview');frogPick.setAttribute('aria-label','Frog trick');
  [['lift','a bridge lift'],['ship','a lake freighter'],['gale','a gale'],['sunrise','sunrise over the lake'],['ice','winter ice']].forEach(([v,t])=>lakePick.add(new Option(t,v)));[['fly','catch a fly'],['puff','puff up'],['hop','hop across'],['bubble','blow a bubble'],['yawn','yawn']].forEach(([v,t])=>frogPick.add(new Option(t,v)));
  lakeTry.onclick=()=>{const i=xat('lake');if(i<0||!lakeScene)return saySo('The lake scene is not loaded yet. If it stays that way, switch it off and on.');lakeDemo=lakePick.value;lakeDemoEnd=Date.now()+6e4;saySo('A one-minute preview. The word DEMO stays on the screen while it runs.');pick(i)};
+ const palPick=el('select',{id:'x-palhome'}),palTry=el('button',{id:'x-paltry',textContent:'Take me there'});palPick.setAttribute('aria-label','Creature to visit');
+ [['Lake and river','the heron'],['L trains','the rat'],['Bonsai','the moth']].forEach(([v,t])=>palPick.add(new Option(t,v)));
+ palTry.onclick=()=>{const i=names.indexOf(palPick.value);if(i<0)return saySo('The heron lives on the Lake and river screen. Switch that on, above, to see it.');let h=null;if(palPick.value===LAKENAME&&lakeScene)try{h=lakeScene.model(lakeEnv()).heron}catch{}
+  saySo(h&&!h.present?h.mood==='ice'?'The heron is away while the harbor is iced over. It comes back with open water.':h.mood==='gale'?'The heron is away in this wind. It comes back when the lake settles.':'The heron is off on a turn over the lake. It will be back on its post shortly.'
+   :palPick.value==='Bonsai'&&window.Moth?.sunUp(shownAt())?'By day the moth sleeps on top of the lantern. It flies after dark.':'');pick(i)};
  frogTry.onclick=()=>{if(!frog)return saySo('The frog is not loaded yet. If he stays that way, switch him off and on.');saySo(frog.state().hidden?'He is off the screen while a celebration or a scene is on.':'');frog.force(frogPick.value);if(!run)show(1/30)};
  for(const k in EXTRAS){const b=xbtn[k]=el('button',{id:'x-'+k,textContent:EXTRAS[k][0]});b.setAttribute('aria-pressed','false');b.onclick=()=>{saySo('');store('x-'+k,xs[k]?'0':'1');extra(k,!xs[k]);if((k==='wall'||k==='lake')&&xs[k]){arrange();marks()}};box.append(el('div',{className:'row'},b),el('p',{className:'hint',textContent:EXTRAS[k][1]}));
   if(k==='storms')box.append(el('div',{className:'row',id:'scenetry',style:'display:none'},pickScene,tryit,late),el('p',{className:'hint',id:'latenote',style:'display:none',textContent:'A few sky events in 2027 fall wholly between 11 PM and 7 AM, when the scenes keep quiet. Late sky events tonight lets tonight\'s one show, and switches itself off at noon.'}));
   if(k==='sound')box.append(volrow);
   if(k==='lake')box.append(el('div',{className:'row',id:'laketry',style:'display:none'},lakePick,lakeTry));
-  if(k==='frog')box.append(el('div',{className:'row',id:'frogtry',style:'display:none'},frogPick,frogTry))}box.append(news);
+  if(k==='frog')box.append(el('div',{className:'row',id:'frogtry',style:'display:none'},frogPick,frogTry));
+  if(k==='pals')box.append(el('div',{className:'row',id:'palstry',style:'display:none'},palPick,palTry))}box.append(news);
  let asked=new URLSearchParams(location.search).get('extras');try{if(asked===null&&parent!==window)asked=new URLSearchParams(parent.location.search).get('extras')}catch{}
  if(asked!==null){const l=asked.split(',');for(const k in xs)store('x-'+k,l.includes(k)?'1':'0')}
  for(const k in xs)if(store('x-'+k)==='1')extra(k,true)};

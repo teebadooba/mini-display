@@ -192,7 +192,78 @@ function decide(env, v) {
   m.geese = day0 && m.wx < 2 && !demo ? ([3, 4].includes(n.m) ? -1 : [10, 11].includes(n.m) ? 1 : 0) : 0;
   m.gulls = day0 && m.wx !== 3;
   m.keeper = !demo && (n.hh === 23 && n.mm >= 57 || n.hh === 0 && n.mm < 6);
+  m.heron = env.pals === true ? heronPlan(m, ms / 1000) : null;   // null: no post and no heron, the scene as it always was
   return m;
+}
+
+/* ---------- the heron (env.pals) ---------- */
+/* What it is doing is worked out from the clock alone, so the picture, the model and the tests always agree.
+   Returns { present, doing, t (seconds into it), k (0 to 1 through it), mood, right (faces right), flying }. */
+const HFLY = 8, HSLOT = 26, HBLOCK = 300;
+function heronPlan(m, sec) {
+  const a = m.sun.alt, gust = m.gust || 0;
+  const mood = m.ice ? 'ice' : m.wx === 4 || m.rough >= 4 || m.blow >= 32 || gust >= 42 ? 'gale' : m.blow >= 24 || gust >= 32 || m.rough >= 3 ? 'wind'
+    : m.wx === 2 || m.wx === 3 ? 'wet' : a < -8 ? 'night' : m.wx === 5 ? 'fog' : a < 10 ? 'hunt' : 'day';
+  const h = { present: true, doing: 'watch', t: 0, k: 0, mood, right: false, flying: false };
+  const set = (doing, t, dur) => { h.doing = doing; h.t = t; h.k = clamp(t / dur, 0, 1); return h; };
+  if (mood === 'ice' || mood === 'gale') { h.present = false; return set('gone', 0, 1); }
+  let cut = false;
+  if ((mood === 'hunt' || mood === 'day')) {               // about every other five minutes it goes for a turn over the lake
+    const b = Math.floor(sec / HBLOCK), q = sec - b * HBLOCK - 50 - hash(b, 2, 909) * 90, away = HFLY * 2 + 22 + hash(b, 3, 909) * 40;
+    const s0 = q - sec % HSLOT; cut = hash(b, 1, 909) < .55 && s0 < away && s0 + HSLOT > 0;   // a turn that a flight cuts into is a plain one
+    if (hash(b, 1, 909) < .55 && q >= 0 && q < away) {
+      if (q < HFLY) { h.flying = true; return set('takeoff', q, HFLY); }
+      if (q > away - HFLY) { h.flying = true; return set('landing', q - away + HFLY, HFLY); }
+      h.present = false; return set('gone', q - HFLY, away - 2 * HFLY);
+    }
+  }
+  const n = Math.floor(sec / HSLOT), t = sec - n * HSLOT, r = hash(n, 11, 909), r2 = hash(n, 12, 909);
+  if (mood === 'night') return set(r < .2 && t > 9 && t < 12 ? 'peek' : 'sleep', t, HSLOT);
+  if (mood === 'wind') return set('crouch', t, HSLOT);
+  if (mood === 'wet') return r < .5 && t > 8 && t < 9.6 ? set('shake', t - 8, 1.6) : set('hunch', t, HSLOT);
+  if (mood === 'fog') return set('still', t, HSLOT);
+  if (!cut && r < (mood === 'hunt' ? .8 : .16)) {                  // one fishing turn: lean out, freeze, strike, and see what came up
+    const duck = r2 > .965, hit = duck || r2 < .62;
+    if (t < 2) return set('watch', t, 2);
+    if (t < 7) return set('stalk', t - 2, 5);
+    if (t < 10.6) return set('freeze', t - 7, 3.6);
+    if (t < 11.4) return set('strike', t - 10.6, .8);
+    if (duck) return set('duck', t - 11.4, HSLOT - 11.4);  // the joke: now and then the lake hands it a rubber duck
+    if (!hit) return t < 13.4 ? set('miss', t - 11.4, 2) : set('watch', t, HSLOT);
+    if (t < 14) return set('catch', t - 11.4, 2.6);
+    if (t < 17) return set('swallow', t - 14, 3);
+    return set('watch', t - 17, HSLOT - 17);
+  }
+  h.right = r2 < .3;
+  if (!cut && r > .62 && t > 5 && t < 15) return set('preen', t - 5, 10);
+  return set(t > 17 && t < 24 || t > 2 && t < 4.5 ? 'look' : 'watch', t, HSLOT);
+}
+/* Letters: K black  W white  N pale neck  n neck shade  s breast streak  L light blue-grey  B blue-grey  b slate  T rust thigh  G leg  g knee  Y bill  y bill shade  e eye */
+const HPAINT = { K: '1c2230', W: 'f2efe6', N: 'c9c6c4', n: '938f98', s: '5a5c6c', L: 'a9bccb', B: '7c95ac', b: '4c6079', d: '323e54', T: 'a8603c', G: '5c5648', g: '8a7c54', Y: 'f0b030', y: 'b87828', e: 'ffe23c',
+  f: 'dfe8ee', F: '8fa4b4', O: 'f07828', D: 'ffd23a', p: '9a9184', P: '6e675e', q: '4a4642', c: 'bdb3a2', m: '4f6a48', w: 'f0eee6' };
+const LEGS = `.........T..T......|.........G..G......|.........G..G......|.........G..G......|.........g..g......|.........G..G......|.........G..G......|........GG.GG......`;
+const BELLY = `........LTTbBBbbbb.|.........TT.bbb..bb|` + LEGS, LEAN = `............NNBBBBBBBB......|............NsBBBBBBBBBBb...|.............NsbBBBBBBbbbbb.|..............TTbBBBbbbb..bb|..............TT..bb........|..............T..T..........|..............G..G..........|..............G..G..........|..............g..g..........|..............G..G..........|..............G..G..........|.............GG.GG..........`;
+const BODY = `........NNLL.......|.......NNLBBBB.....|.......NNBBBBBBB...|.......NsBBBBBBBB..|.......NsbBBBBBBBB.|........NsbBBBBBbbb|` + BELLY;
+const NECK = `.......nNN.........|........NN.........|........NN.........|.......sNn.........|.......sNn.........|........NNn........|`;
+const HERON = {                                            // name: [the column of its feet, rows that hang below the feet, picture]
+  alert: [10, 0, `......KKK..........|yYYYYWWeKKK........|..yyyWWWW..KK......|` + NECK + BODY],
+  watch: [10, 0, `......KKK..........|yYYYYWWeKKK........|..yyyWWWWn.KK......|.......sNNn........|........sNNn.......|.........NNNLL.....|.......NNNNBBBBB...|.......NNLBBBBBBB..|.......NsBBBBBBBBB.|.......NsbBBBBBBBBb|........NsbBBBBBbbb|` + BELLY],
+  stalk: [15, 0, `.......KKK..................|yYYYYYWWeKKK................|...yyyWWWn.KK...............|.........NNn................|..........NNn...............|...........NNnLLLBB.........|` + LEAN],
+  cock: [15, 0, `..........KKK...............|.........WWeKKK.............|.......YYWWWNNKK............|......YY..nNNNn.............|.....Yy....sNNNLLBB.........|` + LEAN],
+  strike: [14, 9, `...................bbb|................BBBbbb|.............BBBBBBBb.|..........LBBBBBBBBb..|.........NBBBBBBBbb...|........NNsBBBBTT.....|.......NNn..bTTT......|.......NN....T..T.....|......NNn....G..G.....|......NN.....G..G.....|.....NNn.....g..g.....|.....NN......G..G.....|....NNn......G..G.....|....NN......GG.GG.....|...NNn................|..KKNn................|..KWeW................|..KWWW................|...YYy................|...YY.................|...Yy.................|..YY..................|..Y...................`],
+  swallow: [10, 0, `.....Y.............|.....YY............|......Yy...........|......YYK..........|......WeKK.........|......WWKKK........|.......NN..........|` + NECK.slice(20) + BODY],
+  preen: [10, 0, `........NNNKKK.....|.......NNnKKeWY....|.......NN...WWYY...|.......NN.....yYY..|.......NNLLBBBBBYL.|.......NNBBBBBBBBB.|.......NsBBBBBBBBB.|.......NsbBBBBBBBBb|........NsbBBBBBbbb|` + BELLY],
+  sleep: [10, 0, `........LLLL.......|......NLBBBBBB.....|.....NNWWWBBBBB....|.....NWWKKKYBBBB...|.....NNWWWyBBBBBB..|.....NNsBBBBBBBBBb.|......NsbBBBBBBBbb.|......NNsbBBBBbbbb.|.......NTTbBBbbb.bb|.........TTbbb.....|..........TTg......|..........GG.......|..........G........|..........g........|..........G........|..........G........|.........GG........`],
+  hunch: [10, 0, `.......KKK.........|......WWeKKK.......|.....YWWWNBBK......|....YYnNNLBBBB.....|...YY.NNNBBBBBB....|......NNsBBBBBBB...|......NNsBBBBBBBB..|......NssbBBBBBBBb.|.......NsbBBBBBbbb.|.......NNsbBBBbbbb.|........TTbBbbb.bb.|.........T..Tb.....|.........G..G......|.........g..g......|.........G..G......|........GG.GG......`],
+  crouch: [13, 0, `.......KKK.................|yYYYYWWeKKKLLLBB...........|..yyyWWWWNNBBBBBBBB........|.......NNNsBBBBBBBBBB......|........NssbBBBBBBBbbbbb...|..........TTbBBBBbbbb.bbb..|...........gTT.g...........|............G.G............|...........GG.GG...........`] };
+for (const k in HERON) {                                   // turned once into dots: x, y from the feet, letter, and which sides are open air (1 left, 2 right, 4 top)
+  const [foot, below, art] = HERON[k], rows = art.split('|'), at = (x, y) => (rows[y] || '')[x] || '.', on = (x, y) => at(x, y) !== '.', dots = [], edge = [];
+  for (let y = -1; y <= rows.length; y++) for (let x = -1; x < 30; x++) {
+    const Y = y - rows.length + 1 + below;
+    if (on(x, y)) dots.push([x - foot, Y, at(x, y), (on(x - 1, y) ? 0 : 1) | (on(x + 1, y) ? 0 : 2) | (on(x, y - 1) ? 0 : 4)]);
+    else if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) edge.push([x - foot, Y]);
+  }
+  HERON[k] = { dots, edge };
 }
 
 /* ---------- caption ---------- */
@@ -267,7 +338,7 @@ function create(opts) {
   let T = 0, visit = 0, visitId = 0, lastMs = null, flap = 0, drift = 0, iceDrift = 0, roll = 0;
   let P = {}, WT = null, L = {}, clouds = null, stars = null, capKey = '', cap = null, dec = null, decKey = '';
   const scene = { errors: 0, lastError: null, frame, model: (env, max) => model(env, max) };
-  let clipB = 0;
+  let clipB = 0, herClock = 0, herSeen = null, herFly = null, herAir = null;
 
   const px = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < clipB) buf[y * W + x] = c; };
   function rect(x, y, w, h, c) {
@@ -348,6 +419,7 @@ function create(opts) {
       const t = P[k] = {}, z = haze[k];
       PNAMES.forEach((n, i) => { const glow = n[0] === 'e'; t[n] = pack(mix(glow ? PRGB[i] : n === 'foam' ? mul(PRGB[i], light.map((q, i) => Math.max(q, [.56, .62, .74][i]))) : mul(PRGB[i], light), fogc, glow ? z * .85 : z)); });
     }
+    P.heron = null;                                        // the heron's paints follow the same light; mixed when it is next drawn
     // water: one row of 12 tones for every line below the horizon
     const base = mix(mul(ramp(WATER, m.colorTemp)[0], light), mul([92, 104, 116], light), [0, .15, .42, .3, .5, .3][wx]), R = geo.R;
     WT = new Uint32Array((R + 40) * 13); L.river = new Uint32Array(13);
@@ -795,6 +867,119 @@ function create(opts) {
     }
   }
 
+  /* ---- the heron and its post ---- */
+  function heronPaint(m) {                                 // the same light as the scene, with a floor so it can be made out at night, and dark against a sunrise
+    const a = m.sun.alt, low = m.sun.az < 180 && m.wx < 2 ? clamp(1 - Math.abs(a - 1) / 7, 0, 1) : 0, z = [0, 0, .07, .12, .1, .34][m.wx] * (m.wx === 5 ? L.haze.far && .9 : 1);
+    const lit = L.light.map((q, i) => Math.max(q, [.4, .46, .62][i]) * (1 - .28 * low)), t = P.heron = {};
+    for (const k in HPAINT) t[k] = pack(mix(mul(hex(HPAINT[k]), 'fFDO'.includes(k) ? lit.map(q => Math.max(q, .7)) : lit), L.fogc, z));   // wet silver and yellow plastic catch what light there is
+    t.edge = mul([20, 26, 44], lit); t.rim = L.glint ? L.glint.rim : null; t.rimK = L.glint ? Math.min(.42, L.glint.k * (a < 12 ? .45 : .2)) : 0;
+  }
+  function posts(m, x, top, by) {                          // three old pilings, lashed; the heron has the near one
+    const t = P.heron, e = t.edge, pile = (X, w, y, b, s) => {
+      for (let i = 0; i < w; i++) for (let Y = y; Y < b; Y++) {
+        const n = hash(X - x + i, Y >> 2, s), wet = by - 9 - (hash(i, s, 5) * 3 | 0);
+        px(X + i, Y, Y === y ? t.c : Y > by - 6 ? i ? t.q : t.m : Y > wet ? n > .5 ? t.m : t.q : i === 0 ? t.c : i > w - 3 ? n > .7 ? t.q : t.P : n > .8 ? t.P : t.p);
+      }
+      for (let Y = y; Y < b; Y++) { blend(X - 1, Y, e[0], e[1], e[2], .5); blend(X + w, Y, e[0], e[1], e[2], .6); } for (let i = 0; i < w; i++) blend(X + i, y - 1, e[0], e[1], e[2], .4);
+    };
+    pile(x + 6, 6, top + 2, by - 3, 1); pile(x + 13, 5, top + 6, by - 2, 2); pile(x - 4, 9, top, by - 1, 3);
+    px(x + 7, top + 2, t.p); px(x + 11, top + 3, t.q); rect(x - 4, top + 5, 9, 2, t.q); rect(x - 4, top + 5, 8, 1, t.P); rect(x + 6, top + 5, 6, 2, t.q); rect(x + 13, top + 8, 5, 1, t.q);   // the lashing
+    px(x + 2, top + 1, t.w); px(x + 2, top + 2, t.w); px(x + 2, top + 3, t.w); px(x + 1, top + 1, t.w); px(x - 2, top + 1, t.w); px(x - 2, top + 2, t.w);   // somebody has been standing here a while
+    if (m.ice || m.wx === 3) { rect(x - 4, top, 9, 1, P.near.ice); rect(x + 6, top + 2, 6, 1, P.near.ice); rect(x + 13, top + 6, 5, 1, P.near.ice); if (m.ice) for (let i = -5; i < 19; i++) { const h = hash(i, 3, 909) * 4 | 0; rect(x + i, by - 3 - h, 1, h + 1, h > 2 ? P.near.ice : P.near.iceD); } }
+    else { const f = L.foam, n = Math.min(3, m.rough);     // water working at the foot of the piles
+      for (let i = -7; i < 21; i++) { const s = SN[(i * 90 + T * 150) & 1023], Y = by - 3 - (i > 4 ? 1 : 0) + (s > .4 ? -1 : 0); if (hash(i, T * 3 | 0, 12) > .55 - n * .12) blend(x + i, Y, f[0], f[1], f[2], .35 + n * .15); }
+      if (n > 1) for (let j = 0; j < 2; j++) { const c = T / 2.3 + j * .45, q = (c % 1) * 1.6, hh = 5 + m.sea; if (q < 1) for (let i = 0; i < 14; i++) { const u = hash(i, c | 0, j + 70) - .5, v = hash(i, c | 0, j + 80); blend(Math.round(x + 2 + u * 20 * (.4 + q) + m.windX * m.blow * .2 * q), Math.round(by - 4 - hh * (.4 + v) * 4 * q * (1 - q)), f[0], f[1], f[2], .85 - q * .4); } } }
+  }
+  function bird(name, x, y, flip, rise) {                  // rise lifts all but the legs by a dot: breath, ruffle
+    const t = P.heron, s = HERON[name], e = t.edge, f = flip ? -1 : 1, side = L.glint ? (L.glint.x > x) === (f > 0) ? 2 : 1 : 0;
+    for (const d of s.edge) blend(x + d[0] * f, y + d[1], e[0], e[1], e[2], .5);
+    for (const d of s.dots) {
+      const X = x + d[0] * f, Y = y + d[1] - (rise && d[1] < -7 ? rise : 0); px(X, Y, t[d[2]]); if (rise && d[1] === -7) px(X, Y - 1, t[d[2]]);
+      if (t.rimK && d[3] & (side | 4)) blend(X, Y, t.rim[0], t.rim[1], t.rim[2], t.rimK * (d[3] & side ? 1 : .45));
+    }
+  }
+  /* In the air it is drawn from its parts, so the big wings can row: the tips follow the wrists late, as real ones do. */
+  function flyer(x, y, s, face, beat, hang) {
+    const t = P.heron, e = t.edge, dot = (a, b, c) => px(Math.round(x + a * s * face), Math.round(y + b * s), c), ring = (a, b) => blend(Math.round(x + a * s * face), Math.round(y + b * s), e[0], e[1], e[2], .3);
+    const wing = (x0, y0, far) => {
+      const up = Math.sin(beat), tip = Math.sin(beat - .85), span = 15; let Y = y0;
+      for (let i = 0; i <= span * 2; i++) {
+        const u = i / span / 2, th = lerp(up, tip, u) * 1.15 + .12, X = x0 + u * u * 5 + (far ? -2 : 0), ch = u < .55 ? 9 - u * 2 : 9.5 - u * u * 7; Y -= Math.sin(th) * .5;
+        for (let c = 0; c <= ch; c += .5) dot(X + c, Y, far ? c > ch * .45 || u > .6 ? t.d : t.b : u > .72 || c > ch * .62 ? t.d : c < 1.2 ? t.L : u > .5 && c > 3 ? t.b : t.B);
+        ring(X - 1, Y); if (Math.abs(th) < .3) dot(X + ch * .5, Y + .8, t.d);
+      }
+    };
+    for (let i = -8; i < 12; i++) ring(i, 3.4);
+    wing(-4, -1.4, true);
+    for (let i = 0; i <= 20; i++) { const q = i / 20, a = 5 + q * 11 * (1 - hang) - hang * 2, b = 1 + q * (1.2 + hang * 9); dot(a, b, q > .85 ? t.g : t.G); if (hang > .3) dot(a + 3, b - .5, t.G); }   // legs: trailing, or reaching for the post
+    for (let i = -7; i <= 9; i += .5) { const h = i > 5 ? 1.5 : 2.7 * Math.sqrt(1 - Math.pow((i + .5) / 8.6, 2)); for (let j = -h; j <= h; j += .5) dot(i, j + (i + 7) * hang * .35, i < -5 ? t.N : j > 1.3 ? t.s : i > 5 ? t.b : t.B); }
+    for (let i = -10; i <= -6; i += .5) for (let j = -3; j <= 1; j += .5) if (Math.hypot(i + 8, j + 1) < 2.3) dot(i, j, j > 0 ? t.n : t.N);   // the folded neck
+    for (const [a, b, c] of [[-11, -3, t.W], [-10, -3, t.W], [-10, -2, t.W], [-11, -2, t.W], [-11, -4, t.K], [-10, -4, t.K], [-9, -4, t.K], [-8, -4, t.K], [-7, -4, t.K]]) dot(a, b, c);
+    for (let i = -17; i < -11; i += .5) dot(i, i < -14 ? -2 : -2.6, t.Y); dot(-13, -2, t.y); if (s > .8) dot(-11, -3, t.e);
+    wing(-3, -1.2, false);
+  }
+  /* One loop over the lake, away to the left, round, and out past the right edge. Landing is the same loop flown home. u: 0 on the post, 1 gone. */
+  function loop(u, x, y) {
+    const q = 1 - u, far = Math.min(W * .24, 92), c = [[x, y - 8], [x - far * 1.25, y - 22], [x - far * 1.25, geo.hy + 4], [W + 24, geo.hy - 30]], b = [q * q * q, 3 * q * q * u, 3 * q * u * u, u * u * u];
+    return [0, 1].map(i => c.reduce((a, p, j) => a + p[i] * b[j], 0));
+  }
+  function duckling(x, y, c) { rect(x - 3, y - 3, 7, 3, c.D); rect(x - 4, y - 4, 2, 2, c.D); rect(x + 1, y - 7, 4, 4, c.D); rect(x + 5, y - 5, 2, 1, c.O); px(x + 3, y - 6, c.K); rect(x - 2, y, 6, 1, c.y); }   // the same duck that goes down the river
+  function drawHeron(m, dt) {
+    if (!P.heron || P.heron.lit !== (L.glint ? 1 : 0)) { heronPaint(m); P.heron.lit = L.glint ? 1 : 0; }
+    const by = geo.by, x = Math.round(W - clamp(W * .19, 46, 92)), top = by - 15, t = P.heron, f = L.foam; let h = m.heron;
+    // a change of weather while somebody is watching: it leaves, or comes home, in plain sight
+    if (herSeen !== null && !herFly && !h.flying && herSeen !== h.present && !herAir) herFly = { out: !h.present, t: 0 };
+    if (herSeen === null) herFly = herAir = null;
+    if (!herFly && herAir && !h.flying && herAir.t < HFLY - .3) herFly = { ...herAir };   // the plan changed in mid-air: finish this flight first
+    herAir = !herFly && h.flying ? { out: h.doing === 'takeoff', t: h.t } : null;
+    if (herFly) { herSeen = !herFly.out; if ((herFly.t += dt) >= HFLY) herFly = null; }
+    else herSeen = h.flying ? h.doing === 'landing' : h.present;
+    if (herFly) h = { ...h, present: true, flying: true, doing: herFly.out ? 'takeoff' : 'landing', t: herFly.t, k: herFly.t / HFLY };
+    posts(m, x, top, by); m.heronAt = { x, top }; if (!h.present) return;
+    if (h.flying) {
+      const out = h.doing === 'takeoff', s = out ? h.t : HFLY - h.t;   // seconds from the post, either way
+      if (s < .55) { bird(out ? 'crouch' : s < .3 ? 'alert' : 'crouch', x, top, !out, 0); return; }
+      const v = (s - .55) / (HFLY - .55), path = z => loop(z, x, top), u = Math.pow(v, 1.35), a = path(u), b = path(Math.min(1, u + .01)), dx = (b[0] - a[0]) * (out ? 1 : -1), step = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const turn = clamp(Math.abs(dx) / step * 1.4, .34, 1) * (dx > 0 ? -1 : 1), near = clamp(1 - (s - .55) / 1.3, 0, 1), beat = h.t * (near ? 14.5 : 12.2);
+      flyer(a[0], a[1] - Math.cos(beat) * 1.3, lerp(1, .58, ease((u - .25) / .6)), turn, beat, near);
+      if (out && s < 1.6) for (let i = 0; i < 4; i++) { const q = s - .6 - i * .1; if (q > 0 && q < 1) blend(Math.round(x - 3 + i * 3 + SN[(q * 500 + i * 200) & 1023] * 2), Math.round(top - 4 + q * 12), 200, 214, 226, .7 * (1 - q)); }   // a feather or two
+      return;
+    }
+    const d = h.doing, s = h.t, fl = h.right, D = fl ? -1 : 1, blink = h.t % 4.3 < .16;
+    if (d === 'sleep' || d === 'peek') { const up = SN[(T * 190) & 1023] > .2 ? 1 : 0; bird('sleep', x, top, false, up); if (d === 'peek') { px(x - 2, top - 13 - up, t.D); px(x - 1, top - 13 - up, t.D); } }
+    else if (d === 'hunch' || d === 'shake') {
+      const night = m.sun.alt < -8, w = d === 'shake' ? (T * 14 | 0) % 2 : 0; bird('hunch', x + w, top, false, d === 'shake' ? 1 : 0); if (night || blink) px(x + w - 2, top - 14 - (d === 'shake' ? 1 : 0), t.W);
+      if (d === 'shake') for (let i = 0; i < 16; i++) { const q = (s * 1.9 + hash(i, 1, 4)) % 1, g = (hash(i, 2, 4) - .5) * 34; blend(Math.round(x + g * (.35 + q)), Math.round(top - 11 - 16 * q * (1 - q) + q * 6), 214, 230, 246, .8 * (1 - q)); }
+      else if (m.wx === 2) { const q = T * .9 % 1; if (q < .6) blend(x - 7, Math.round(top - 11 + q * q * 30), 214, 230, 246, .8); }   // a drop from the tip of the bill
+      else if (m.wx === 3) { px(x - 2, top - 16, t.w); px(x - 1, top - 16, t.w); for (let i = 1; i < 6; i++) if (i !== 3) px(x + i, top - 13 + (i > 3 ? i - 3 : 0), t.w); }
+    }
+    else if (d === 'crouch') {                             // flat to the wind, the plumes blown about
+      const g = Math.round(SN[(flap * 2) & 1023]), back = m.windX < -.05 ? -1 : 1; bird('crouch', x, top, back < 0, 0);
+      for (let i = 0; i < 4; i++) { const L0 = 3 + i % 2 * 2; for (let j = 0; j < L0; j++) px(x + back * (i * 3 - 1 + j), top - 8 + (i > 1 ? i - 1 : 0) - Math.round(j * .5 * (1 + SN[(flap * 2 - j * 90 + i * 200) & 1023])), j > 1 ? t.b : t.L); }
+      for (let j = 0; j < 4; j++) px(x + back * (-3 + j), top - 7 - (j > 1 ? Math.max(0, g) : 0) - (j > 2 ? 1 : 0), t.K);
+    }
+    else if (d === 'stalk') { const c = Math.floor(s / 1.25) % 2; bird(s < .7 ? 'alert' : 'stalk', x - (s > .7 && c ? 1 : 0), top, false, 0); }
+    else if (d === 'freeze') bird(s < 2.3 ? 'stalk' : 'cock', x - 1, top, false, 0);
+    else if (d === 'strike') {
+      bird(s < .1 ? 'cock' : 'strike', x - 1, top, false, 0); const wx = x - 13, wy = by - 5;
+      if (s >= .1) { const q = (s - .1) / .7; for (let i = 0; i < 34; i++) { const u = hash(i, 5, 9) - .5, v = .5 + hash(i, 6, 9), X = wx + u * 26 * q, Y = wy - v * 46 * q * (.95 - q); if (Y <= wy) blend(Math.round(X), Math.round(Y), f[0], f[1], f[2], .95 - q * .3); } for (let i = -2; i < 3; i++) blend(wx + i, wy + 1, f[0], f[1], f[2], .9); }
+    }
+    else if (d === 'catch') { bird('alert', x, top, false, 0); const w = (T * 7 | 0) % 2, X = x - 9, Y = top - 23; for (let j = -3; j < 5; j++) { const o = j < -1 ? (w ? 1 : 0) : j > 2 ? (w ? -1 : 1) : 0; px(X + o, Y + j, t.f); if (j > -3 && j < 3) px(X + o + 1, Y + j, t.F); } px(X - 1 + (w ? 0 : 2), Y + 5, t.F); px(X + 1 - (w ? 2 : 0) + 0, Y + 5, t.F); px(X, Y - 2, t.K); }
+    else if (d === 'swallow') {
+      if (s > 2.3) bird('alert', x, top, false, 0); else bird('swallow', x, top, false, 0);
+      if (s < .45) { rect(x - 5, top - 30, 2, 5, t.f); px(x - 6, top - 31, t.F); px(x - 3, top - 31, t.F); }
+      else { const q = Math.round((s - .45) * 6.5); if (q < 11) for (let j = -1; j < 2; j++) { px(x - 4 + (q > 4 ? 0 : 1), top - 20 + q + j, t.N); px(x, top - 20 + q + j, t.N); } }   // the lump goes down
+    }
+    else if (d === 'miss') { const w = s < 1.1 ? (T * 9 | 0) % 2 : 0; bird('alert', x, top, w === 1 && s < 1.1, 0); if (s < 1.2) for (let i = 0; i < 9; i++) { const q = (s * 1.3 + i / 9) % 1, g = (i - 4) * 3; blend(Math.round(x + g * (.5 + q)), Math.round(top - 24 + q * 12), 214, 230, 246, .8 * (1 - q)); } }
+    else if (d === 'duck') {                               // it holds it, looks at you, looks at it, lets go, and watches it paddle away
+      const gone = 5.6, wy = by - 4, look = s > 1.8 && s < 3.4; bird(s > gone + .8 ? 'watch' : 'alert', x, top, s > gone + 2.2, 0); if (look && s % .7 < .2) px(x - 3, top - 23, t.W);
+      if (s < gone) duckling(x - 10, top - 20 + (s > 3.8 && (s * 6 | 0) % 2 ? 1 : 0), t);
+      else { const q = s - gone, fall = Math.min(wy, top - 20 + 60 * q * q), away = Math.max(0, q - 1.4); duckling(Math.round(x - 10 + away * away * (W - x + 24) / 50), Math.round(fall) + (fall === wy && SN[(T * 300) & 1023] > .3 ? 1 : 0), t); if (q > .7 && q < 1.2) for (let i = -5; i < 6; i++) blend(x - 10 + i * 2, wy - Math.round((1 - Math.abs(i) / 6) * 5 * (q - .5)), f[0], f[1], f[2], .8); }
+    }
+    else if (d === 'preen') { const w = (s * 3.2 | 0) % 3 === 1 ? 1 : 0; if (s < .5 || s > 9.4) bird('watch', x, top, fl, 0); else { bird('preen', x, top, fl, w); if (s > 5 && s < 8) { const q = s - 5; blend(Math.round(x + D * (7 + SN[(q * 420) & 1023] * 3)), Math.round(top - 12 + q * 6), 210, 222, 232, .9); } } }
+    else { const tall = d === 'look'; bird(tall ? 'alert' : 'watch', x, top, fl, 0); if (blink) px(x - 3 * D, top - (tall ? 23 : 19), t.W); }
+  }
+
   function drawWeather(m) {
     const { by, hy } = geo, wind = m.windX * m.steady;
     if (m.wx === 2 || m.wx === 4) {
@@ -834,9 +1019,10 @@ function create(opts) {
       W = w; HH = h; img = ctx.createImageData(w, h); buf = new Uint32Array(img.data.buffer); buf.fill(0xff220f0a); sky = new Uint32Array(w * (h + 1)); geo = layout(w, h); key = ''; if (!clouds) makeClouds();
     }
     const ms = goodMs(env.ms);
-    if (lastMs == null || Math.abs(ms - lastMs) > 6000) { visit = 0; visitId++; roll = rare === 'monster' ? 0 : rare === 'duck' ? 1 : hash(seed, Math.floor(ms / 6e4) | 0, 777); }   // the page came back to this screen
+    if (lastMs == null || Math.abs(ms - lastMs) > 6000) { visit = 0; visitId++; herSeen = null; roll = rare === 'monster' ? 0 : rare === 'duck' ? 1 : hash(seed, Math.floor(ms / 6e4) | 0, 777); }   // the page came back to this screen
+    herClock = ms !== lastMs ? ms / 1000 : herClock + dt;   // a parked time slider must not freeze the bird
     lastMs = ms; T += dt; visit += dt; if (T > 86400) T -= 86400;
-    const m = decide(env, visit); addRange(m, env);
+    const m = decide(env, visit); addRange(m, env); if (m.heron) m.heron = heronPlan(m, herClock);
     m.steady = m.blow; const gusty = m.gust ? 1 + (m.gust / Math.max(1, m.blow) - 1) * Math.max(0, SN[(T * 70) & 1023]) : 1; m.blow = Math.min(150, m.blow * Math.min(2.5, gusty));
     flap = (flap + dt * (300 + Math.min(60, m.blow) * 30)) % 1024; drift += dt * (Math.abs(m.windX) < .2 ? .8 : m.windX * (1 + m.steady * .2)); iceDrift += dt * (Math.abs(m.windX) < .2 ? .6 : m.windX * (1 + m.blow * .1));
     clipB = geo.by;
@@ -849,7 +1035,7 @@ function create(opts) {
     if (q >= 0) drawBoats(m, q, true);
     drawIce(m); drawLighthouse(m); if (calm) reflect(geo.bw0, geo.bw1, geo.ly + 2, 30, .4);
     drawSpray(m); drawRiver(m); drawBridge(m, q); if (q >= 0) drawBoats(m, q, false);
-    drawRare(m); drawQuayLife(m); drawMast(m); drawLife(m); drawBeam(m); drawWeather(m); drawText(m);
+    drawRare(m); drawQuayLife(m); drawMast(m); drawLife(m); if (m.heron) drawHeron(m, dt); else herSeen = null; drawBeam(m); drawWeather(m); drawText(m);
     ctx.putImageData(img, 0, 0);
   }
   return scene;
