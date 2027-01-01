@@ -154,6 +154,15 @@ def gauge(body):
     try: return float(json.loads(body)["data"][-1]["v"])
     except Exception: return None
 
+def shore(url):
+    """Water F at the Chicago shore from the weather service's daily bulletin (issued about 9 AM Central), or None if it is missing, odd or 36 hours old."""
+    try:
+        d = json.loads(get(url, 1) or b"")
+        if time.time() - datetime.datetime.fromisoformat(d["issuanceTime"]).timestamp() >= 36 * 3600: return None
+        m = re.search(r"^Chicago Shore\.{2,}[ \t]*(\d+(?:\.\d+)?)\.?\s*$", d["productText"], re.M)   # "M" (missing) does not match
+        return float(m.group(1)) if m and 28 <= float(m.group(1)) <= 95 else None
+    except Exception as e: print("extra: shore bulletin failed (%s)" % e); return None
+
 def lake(cfg, old=None):
     """old: the last result. A piece that cannot be read keeps its last reading for about three hours."""
     out, old, kept = {}, old or {}, []
@@ -175,6 +184,9 @@ def lake(cfg, old=None):
     for key, name in (("w", "waterTemp"), ("lv", "waterLevel")):
         v = gauge(get(cfg[name], 1) or b"") if cfg.get(name) else None
         if v is not None and -40 < v < 2000: out[key] = round(v, 1 if key == "w" else 2)
+    if "w" not in out and cfg.get("shoreTemp"):   # the gauge has no water temperature in winter. Not kept from old: the bulletin itself stays good for 36 hours
+        v = shore(cfg["shoreTemp"])
+        if v is not None: out["w"] = round(v, 1)
     if kept: out["c"] = old.get("c", 0) + 1   # how many readings in a row have leaned on the last one
     return out if out.get("days") or "ws" in out else {}
 

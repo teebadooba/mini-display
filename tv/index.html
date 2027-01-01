@@ -41,7 +41,7 @@ h1{font-size:2.2vw;line-height:1.1;margin:0 0 .4vw}#sub{font-weight:400;font-siz
 // so anything that page learns to do keeps working here.
 // Address options: ?saver shows the picture only (the TV app uses it for the screensaver); ?app is set by the TV app.
 (function(){'use strict';
-var BUILD=2,q=new URLSearchParams(location.search),APP=q.has('app'),SAVER=q.has('saver'),COLS=8;
+var BUILD=3,q=new URLSearchParams(location.search),APP=q.has('app'),SAVER=q.has('saver'),COLS=8;
 var $=function(i){return document.getElementById(i)},f=$('f'),menu=$('menu'),list=$('list'),grid=$('grid');
 var store=function(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 store('fill','1');if(store('wide')===null)store('wide','1');  // the page reads these as it starts: fill the screen, side panel on unless he switched it off
@@ -69,7 +69,7 @@ var label=function(b,over){if(!b)return '';var own=b.textContent.trim();
 var full=function(){var d=document.documentElement;try{(d.requestFullscreen||d.webkitRequestFullscreen).call(d)}catch(e){}close()};
 var VIEWS={
  main:{head:'Mini display',keys:'Up and Down to move. OK to change. Back to close.',rows:function(){var r=[{t:'Pick a mode',go:'modes'},{id:'auto',over:'Loop through the modes'},{id:'shuffle'},{id:'arts',over:'Art and games in the loop'},{id:'seas'},
-   {id:'look',over:'Look'},{id:'wide',over:'Side panel'},{t:'What the side panel shows',go:'rail'},{t:'Take modes out of the loop',go:'strike'},{id:'snd',over:'Sound'},{id:'fx'},{id:'say'},{id:'cast'},{id:'castnow'},{id:'x-wall'},{id:'x-storms'},{id:'x-sound'}];
+   {id:'look',over:'Look'},{id:'wide',over:'Side panel'},{t:'What the side panel shows',go:'rail'},{t:'Take modes out of the loop',go:'strike'},{id:'snd',over:'Sound'},{id:'fx'},{id:'say'},{id:'cast'},{id:'castnow'},{id:'x-wall'},{id:'x-storms'},{id:'x-sound'},{id:'x-lake'},{id:'x-frog'}];
    if(!APP&&!document.fullscreenElement&&(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen))r.push({t:'Full screen',fn:full});
    if(APP)r.push({t:'Use this as the TV screensaver',fn:function(){location.href='minidisplay://screensaver'}});
    r.push({t:'Back to the picture',fn:function(){close()}});return r.filter(function(x){return !x.id||I(x.id)})}},

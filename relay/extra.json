@@ -26,7 +26,8 @@
   "harbor": "https://api.weather.gov/stations/CHII2/observations?limit=4",
   "alerts": "https://api.weather.gov/alerts/active?zone=LMZ741",
   "waterTemp": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=9087044&product=water_temperature&units=english&time_zone=gmt&format=json",
-  "waterLevel": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=9087044&product=water_level&datum=IGLD&units=english&time_zone=gmt&format=json"
+  "waterLevel": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=9087044&product=water_level&datum=IGLD&units=english&time_zone=gmt&format=json",
+  "shoreTemp": "https://api.weather.gov/products/types/OMR/locations/LOT/latest"
  },
  "cast": {
   "npr": [

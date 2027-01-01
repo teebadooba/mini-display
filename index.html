@@ -61,7 +61,7 @@ body:not(.fill) .unit:not(.real) .shell{width:min(62vw,44dvh,300px);margin:auto;
 <h3>Score celebrations</h3><div id="cheers"></div>
 <small id="note">The line under the screen says when the feeds were last read. A page inside Claude can't fetch from other sites by itself, so each refresh is a short Claude run that reads the feeds and hands them to this page. Until the first one arrives it plays a saved copy of the real feeds, taken Monday, December 28, 2026 at 4:49 PM Central. The clock, the day and night map and its far-off clocks are always live. The weather menu changes the sky only. Chicago is set as home. Sound plays a short chime when one of your teams scores, when rain moves in and when the top headline changes, and stays quiet from 10 PM to 7 AM. Browsers only allow sound after a tap, so tap Sound again whenever the page reloads.</small><small id="ver" style="display:block;margin-top:8px;opacity:.7"></small></div>
 </div></section>
-<section class="band" style="padding-top:0"><div class="in"><h2>Extras</h2><p class="hint">Three additions to the display. Each is off until you switch it on here, and this device remembers it.</p><div id="extras"></div></div></section>
+<section class="band" style="padding-top:0"><div class="in"><h2>Extras</h2><p class="hint">Additions to the display. Each is off until you switch it on here, and this device remembers it.</p><div id="extras"></div></div></section>
 <section class="band low"><div class="in two">
 <div><h2>What similar gadgets cost</h2><div id="bars"></div><small>Prices as listed December 26 to 28, 2026. The last bar is the screen board alone, at the top of its usual range. You would add a USB-C charger and a stand.</small></div>
 <div><h2>Where the live info comes from</h2><dl>
@@ -89,7 +89,7 @@ body:not(.fill) .unit:not(.real) .shell{width:min(62vw,44dvh,300px);margin:auto;
 <script>{
 const $=i=>document.getElementById(i),N=240,cv=$('screen'),g=cv.getContext('2d'),img=g.createImageData(N,N),px=new Uint32Array(img.data.buffer);
 const lut=new Uint32Array(65536);for(let i=0;i<65536;i++){const r=(i>>11)*255/31|0,G=(i>>5&63)*255/63|0,b=(i&31)*255/31|0;lut[i]=0xff000000|b<<16|G<<8|r}
-const BUILD=23;let M,cur=0,hr=-1,run=true,live=true,auto=true,arts=true,art=0,hold=0,since=0,last=0,mins=0,wide=false,ww=0,wh=240,seas='in',turn=0;const tiles=[],btn=[],kinds=[],names=[];let skip=new Set(),editing=false,railm=15,shuffle=false,order=[],picks=null;const shown=[new Set(),new Set()],prior=[];
+const BUILD=24;let M,cur=0,hr=-1,run=true,live=true,auto=true,arts=true,art=0,hold=0,since=0,last=0,mins=0,wide=false,ww=0,wh=240,seas='in',turn=0;const tiles=[],btn=[],kinds=[],names=[];let skip=new Set(),editing=false,railm=15,shuffle=false,order=[],picks=null;const shown=[new Set(),new Set()],prior=[];
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 const paint=(c,p)=>{const s=new Uint16Array(M.memory.buffer,p,N*N);for(let i=0;i<N*N;i++)px[i]=lut[s[i]];c.putImageData(img,0,0)};
 // the main screen: square, or wider when the wide set is on (the chosen tile shows the square part of the same picture)
@@ -103,7 +103,7 @@ let look=LOOKS.pixel;const table=(f,bias)=>{const t=new Uint32Array(65536);for(l
 const place=()=>{const v=$('veil'),f=document.body.classList.contains('fill'),r=cv.getBoundingClientRect();v.style.left=(f?r.left:cv.offsetLeft)+'px';v.style.top=(f?r.top:cv.offsetTop)+'px';v.style.width=r.width+'px';v.style.height=r.height+'px';v.style.setProperty('--d',r.width/cv.width+'px')};
 const wear=name=>{look=LOOKS[name]||LOOKS.pixel;if(look.f&&!look.a){look.a=table(look.f,look.dither?-look.dither:0);look.b=look.dither?table(look.f,look.dither):null}$('veil').className=look.veil||'';place();dim();if(!run&&M)show(1/30)};
 // the main screen: square, or wider when the wide set is on (the chosen tile shows the square part of the same picture)
-let big=img,bpx=px;const show=dt=>{if(onWall()&&!M.cheering_())return showWall(dt);const w=ww||N,h=ww?wh:N;if(big.width!==w||big.height!==h){big=w===N?img:g.createImageData(w,h);bpx=w===N?px:new Uint32Array(big.data.buffer)}const s=new Uint16Array(M.memory.buffer,M.tick(dt),w*h),A=look.a||lut,B=look.b;
+let big=img,bpx=px;const show=dt=>{show0(dt);if(xs.frog)frogOn(dt)},show0=dt=>{if(onWall()&&!M.cheering_())return showWall(dt);const w=ww||N,h=ww?wh:N;if(big.width!==w||big.height!==h){big=w===N?img:g.createImageData(w,h);bpx=w===N?px:new Uint32Array(big.data.buffer)}const s=new Uint16Array(M.memory.buffer,M.tick(dt),w*h),A=look.a||lut,B=look.b;
  if(B)for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)bpx[i]=((x+y)&1?B:A)[s[i]];else for(let i=0;i<w*h;i++)bpx[i]=A[s[i]];g.putImageData(big,0,0);tiles[cur]?.putImageData(big,0,0)};
 const word=(p,n=40)=>{const u=new Uint8Array(M.memory.buffer,p,Math.min(n,M.memory.buffer.byteLength-p)),e=u.indexOf(0);return new TextDecoder().decode(u.slice(0,e<0?u.length:e))};
 const clock=()=>{const d=new Date();if(live)mins=d.getHours()*60+d.getMinutes();M.clock_(mins/60|0,mins%60,d.getSeconds(),d.getDay(),d.getMonth()+1,d.getDate());M.when(Date.now()/1e3|0,-d.getTimezoneOffset());if(hr!==(mins/60|0)){hr=mins/60|0;if(wxSet||!seen.hourly)M.sky_(+$('wx').value)}$('time').value=mins;$('tlab').textContent=new Date(2026,0,1,mins/60|0,mins%60).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
@@ -124,7 +124,7 @@ const status=()=>{const t=$('age'),at=Object.values(seen);
 const took=(n,at)=>{seen[n]=at;if(n==='hourly'){M.own_();hourOf=Date.now()/36e5|0}};
 const fresh=()=>{if(!wxSet)$('wx').value=M.wxnow();listen();status();if(!run)show(1/30)};
 const take=d=>{if(!d||typeof d!=='object')return;let any=false;const ok=f=>f&&typeof f==='object'&&typeof f.at==='number'&&f.at<Date.now()/1e3+600;
- for(const n in KIND){const f=d[n];if(!ok(f)||typeof f.body!=='string'||f.body.length>4e5||!(f.at>(seen[n]||0)))continue;const b=utf.encode(f.body);if(n==='hourly')hourBody=b;if(give(KIND[n],b)){took(n,f.at);any=true}if(n==='extra')try{heardCast(JSON.parse(f.body).cast)}catch{}}
+ for(const n in KIND){const f=d[n];if(!ok(f)||typeof f.body!=='string'||f.body.length>4e5||!(f.at>(seen[n]||0)))continue;const b=utf.encode(f.body);if(n==='hourly')hourBody=b;if(give(KIND[n],b)){took(n,f.at);any=true}if(n==='extra')try{const j=JSON.parse(f.body);lakeSaid=j.lake&&typeof j.lake==='object'?j.lake:null;lakeAt=+j.kat||f.at;heardCast(j.cast)}catch{}}
  const r=d.radar;if(ok(r)&&r.at>(seen.radar||0)&&Array.isArray(r.png)&&r.png.length===8){let k=0;r.png.forEach((x,i)=>{try{k+=give(RADAR+i,Uint8Array.from(atob(x),c=>c.charCodeAt(0)))}catch{}});if(k===8){took('radar',r.at);any=true}}
  if(any)fresh()};
 let where=null;const addr=()=>where=where||(async()=>{await pull(0);await pull(1)})().finally(()=>{if(!word(M.url_(3),400))where=null});  // the weather service says where home's forecasts live; ask once
@@ -149,16 +149,26 @@ const feeds=()=>{setInterval(()=>{status();dim();const h=Date.now()/36e5|0;if(ho
 // ?extras=wall,storms,sound (or none) in the address, here or on the TV page around this one, sets the switches: for a screen with only a remote.
 const EXTRAS={wall:['Data wall','A mural of the year in Oak Park, one column a day: weather, daylight, the moon and the five teams. It joins the Info modes as a screen of its own, takes one minute of each round, and can be struck, ordered and shuffled like the others.'],
  storms:['Sky and storm interruptions','Breaks in with a scene for a weather warning or something rare in the sky. A celebration and a scene never overlap: the later one waits, except that a tornado, severe thunderstorm or snow squall warning ends a celebration. This is a decoration, not a warning system. Keep phone alerts or a weather radio.'],
- sound:['New sounds','Chiptune sounds in place of the chimes, played only while Sound is on. Team songs stay as they are. Quiet from 10 PM to 7 AM, like the chimes. With the storm scenes on as well, a tornado or severe thunderstorm warning sounds at any hour.']};
-const xs={wall:false,storms:false,sound:false},xbtn={},files={};let saySo=()=>{};
+ sound:['New sounds','Chiptune sounds in place of the chimes, played only while Sound is on. Team songs stay as they are. Quiet from 10 PM to 7 AM, like the chimes. With the storm scenes on as well, a tornado or severe thunderstorm warning sounds at any hour.'],
+ lake:['Lake and river','A living picture of the river mouth and Lake Michigan. The sun and the moon rise over the water at their true times, and the waves, wind, water temperature and any lake warning come from the same lake report as the Lake Michigan screen. It joins the Info modes as a screen of its own for 45 seconds of each round, and sits the round out while there is no lake report from the last three hours. A boat run with the bridge lifting shows only on a day the city has scheduled one. No big ships yet: there is no live source for them.'],
+ frog:['The frog','A small tomato frog who lives at the bottom of the screen, on every mode. He hides under a leaf in rain, digs in when it snows, basks when it is sunny, sleeps from 10 PM to 6 AM and does something odd every few minutes. He steps off for a celebration or a storm scene, sits in the ticker where there is one, and anywhere else moves or ducks rather than sit on words.']};
+const xs={wall:false,storms:false,sound:false,lake:false,frog:false},xbtn={},files={};let saySo=()=>{};
 const need=(f,name)=>files[f]=files[f]||new Promise((ok,no)=>{const s=document.createElement('script'),bad=()=>{s.remove();delete files[f];no(new Error(f))};s.src=f+'?v='+BUILD;s.onload=()=>window[name]?ok():bad();s.onerror=bad;document.head.append(s)});  // a file that arrives but is not the script does not count
-// the wall: one more mode after the program's own
+// extra screens: more modes after the program's own. They keep this order whatever order they were switched on in; xm[j] is mode number M.count()+j.
+const XORDER=['wall','lake'],xm=[],xat=k=>{const j=xm.findIndex(x=>x.k===k);return j<0?-1:M.count()+j};
+const xAdd=(k,name,secs,ready,paint)=>{let j=xm.findIndex(x=>XORDER.indexOf(x.k)>XORDER.indexOf(k));if(j<0)j=xm.length;const i=M.count()+j,b=document.createElement('button'),c=sheet(N,N),s=document.createElement('span');s.textContent=name;b.append(c,s);
+ b.onclick=()=>{const i=btn.indexOf(b);editing?strike(i):picks?place_(i):pick(i)};b.setAttribute('aria-pressed','false');xm.splice(j,0,{k,secs,ready,paint});btn.splice(i,0,b);names.splice(i,0,name);kinds.splice(i,0,0);tiles.splice(i,0,c.getContext('2d'));
+ if(cur>=i)cur++;for(const p of[0,1])if(prior[p]>=i)prior[p]++;btn[i+1]&&kinds[i+1]===0?btn[i+1].before(b):$('info').append(b)};
+const xDrop=k=>{const j=xm.findIndex(x=>x.k===k);if(j<0)return;const i=M.count()+j,was=cur===i,n=names[i];if(picks){const q=picks.indexOf(n);if(q>=0){picks.splice(q,1);btn.forEach((b,j)=>{const n=picks.indexOf(names[j]);if(n>=0)b.dataset.n=n+1})}}
+ btn[i].remove();btn.splice(i,1);names.splice(i,1);kinds.splice(i,1);tiles.splice(i,1);xm.splice(j,1);shown[0].delete(n);for(const p of[0,1]){if(prior[p]===i)prior[p]=undefined;else if(prior[p]>i)prior[p]--}if(cur>i)cur--;marks();if(was)go(0)};
+// the wall: the first of them
 const WALLFOR=60,WALLNAME='Data wall',wallFrom=(()=>{const h=location.hostname,r=location.pathname.split('/').filter(Boolean)[0];return h.endsWith('.github.io')&&r?'https://raw.githubusercontent.com/'+h.split('.')[0]+'/'+r+'/wall/wall-data/':''})();let wall=null,wallReady=false,wallWait=0,wallAt=0,wallStamp='',wallTimer=0,wcv=null,wg=null;
 const onWall=()=>!!M&&cur>=M.count(),sheet=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const showWall=dt=>{const w=cv.width,h=cv.height;if(!wcv||wcv.width!==w||wcv.height!==h){wcv=sheet(w,h);wg=wcv.getContext('2d',{willReadFrequently:true})}
- if(wall){wallWait=0;wallAt+=dt;try{wall.frame(wg,w,h,wallAt)}catch(e){console.error(e);wall=null;wallStamp='';wallReady=false;saySo('The data wall could not be drawn. It tries again within the hour.');return go(0)}}else{wg.fillStyle='#090d1f';wg.fillRect(0,0,w,h);if((wallWait+=dt)>8){wallWait=0;saySo('The data wall could not be loaded. It tries again within the hour.');return go(0)}}
+ if(xm[cur-M.count()].paint(dt,w,h)===false)return;  // false: it could not draw and has gone back to the first mode
  if(look.f){const d=wg.getImageData(0,0,w,h),p=new Uint32Array(d.data.buffer);for(let i=0;i<p.length;i++){const c=p[i],B=look.b&&((i%w)+(i/w|0)&1);p[i]=(B?look.b:look.a)[(c&0xf8)<<8|(c>>5&0x7e0)|(c>>19&31)]}g.putImageData(d,0,0)}else g.drawImage(wcv,0,0);
  tiles[cur]?.drawImage(cv,0,0)};
+const wallPaint=(dt,w,h)=>{if(wall){wallWait=0;wallAt+=dt;try{wall.frame(wg,w,h,wallAt)}catch(e){console.error(e);wall=null;wallStamp='';wallReady=false;saySo('The data wall could not be drawn. It tries again within the hour.');go(0);return false}}else{wg.fillStyle='#090d1f';wg.fillRect(0,0,w,h);if((wallWait+=dt)>8){wallWait=0;saySo('The data wall could not be loaded. It tries again within the hour.');go(0);return false}}};
 // A year file is looked for first on the branch "wall", where the nightly job leaves it, then beside the page. null: there is no such year. undefined: the read failed, so the picture we have stays.
 const wallOne=async u=>{try{const r=await fetch(u,{cache:'no-store'});if(!r.ok)return r.status===404?null:undefined;const d=await r.json();return d&&d.days&&typeof d.days==='object'?d:undefined}catch{return undefined}};
 const wallYear=async y=>{let d=wallFrom?await wallOne(wallFrom+y+'.json'):null;if(d===undefined&&wall)return d;if(!d){const b=await wallOne('wall-data/'+y+'.json');d=b||(d===null?b:undefined)}return d};
@@ -166,12 +176,27 @@ const wallLoad=async()=>{await need('wall.js','Wall');const today=new Intl.DateT
  let d=await wallYear(y),prev=null;if(d===undefined&&wall)return;d=d||{year:y,days:{}};
  if(Object.keys(d.days).length<60){prev=await wallYear(y-1);if(prev===undefined&&wall)return;prev=prev||null}  // for its first 60 days a new year hangs on the end of last year's wall
  const s=JSON.stringify([d,prev,today]);if(s!==wallStamp){const w=Wall.create(d,sheet,{prev,today});w.frame(sheet(N,N).getContext('2d'),N,N,0);wall=w;wallStamp=s}wallReady=Object.keys(d.days).length+(prev?Object.keys(prev.days).length:0)>0;
- const i=M.count();if(tiles[i]&&!onWall()){const c=sheet(N,N);wall.frame(c.getContext('2d'),N,N,wallAt);tiles[i].drawImage(c,0,0)}if(onWall()&&!run)show(1/30)};
+ const i=xat('wall');if(i>=0&&cur!==i){const c=sheet(N,N);wall.frame(c.getContext('2d'),N,N,wallAt);tiles[i].drawImage(c,0,0)}if(i>=0&&cur===i&&!run)show(1/30)};
 const wallRead=()=>wallLoad().catch(()=>saySo('The data wall could not be loaded. It tries again within the hour.'));
-const wallAdd=()=>{const i=M.count();if(btn[i])return;const b=document.createElement('button'),c=sheet(N,N),s=document.createElement('span');names[i]=s.textContent=WALLNAME;b.append(c,s);b.onclick=()=>editing?strike(i):picks?place_(i):pick(i);b.setAttribute('aria-pressed','false');
- btn[i]=b;kinds[i]=0;tiles[i]=c.getContext('2d');$('info').append(b);wallRead();wallTimer=setInterval(wallRead,36e5)};
-const wallDrop=()=>{const i=M.count();if(!btn[i])return;const was=onWall();if(picks){const k=picks.indexOf(WALLNAME);if(k>=0){picks.splice(k,1);btn.forEach((b,j)=>{const n=picks.indexOf(names[j]);if(n>=0)b.dataset.n=n+1})}}
- btn[i].remove();btn.length=names.length=kinds.length=tiles.length=i;clearInterval(wallTimer);shown[0].delete(WALLNAME);if(prior[0]===i)prior[0]=undefined;marks();if(was)go(0)};
+const wallAdd=()=>{if(xat('wall')>=0)return;xAdd('wall',WALLNAME,WALLFOR,()=>wallReady,wallPaint);wallRead();wallTimer=setInterval(wallRead,36e5)};
+const wallDrop=()=>{if(xat('wall')<0)return;xDrop('wall');clearInterval(wallTimer)};
+// the lake and river scene: a second extra screen. It is drawn from the lake report the display already receives (see take), the clock and the sky.
+// It asks for nothing but its own file and the list of the city's boat runs. No big ships: there is no live source for them yet, so the list it is given is empty.
+const LAKEFOR=45,LAKENAME='Lake and river';let lakeSaid=null,lakeAt=0,lakeScene=null,lakeRuns=[],lakeDemo='',lakeDemoEnd=0,lakeWait=0,lakeTimer=0;
+const shownAt=()=>{const d=new Date();if(!live)d.setHours(mins/60|0,mins%60);return d.getTime()};  // the moment on show: now, or the time slider's
+const lakeEnv=()=>{const ms=shownAt();return{ms,wx:M.wxnow(),busy:false,lake:lakeSaid,lakeAt:lakeAt?ms/1e3-Math.max(0,Date.now()/1e3-lakeAt):0,runs:lakeRuns,ships:[],demo:lakeDemo&&Date.now()<lakeDemoEnd?lakeDemo:''}};  // the report keeps its real age when the slider moves the clock
+const lakeReady=()=>!!lakeScene&&!!lakeSaid&&Date.now()/1e3-lakeAt<10800;
+const lakePaint=(dt,w,h)=>{
+ if(lakeScene){lakeWait=0;try{lakeScene.frame(wg,w,h,dt,lakeEnv())}catch(e){console.error(e);lakeScene=null;saySo('The lake scene could not be shown. Switch it off and on to try again.');go(0);return false}}
+ else{wg.fillStyle='#090d1f';wg.fillRect(0,0,w,h);if((lakeWait+=dt)>8){lakeWait=0;saySo('The lake scene could not be shown. Switch it off and on to try again.');go(0);return false}}};
+const lakeRead=async()=>{try{const r=await fetch('lake-runs.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();if(Array.isArray(d?.runs))lakeRuns=d.runs.filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&/^\d\d:\d\d$/.test(x.t)&&(x.dir==='in'||x.dir==='out')).slice(0,200)}catch{}};  // a list that cannot be read leaves the last one: no list, no lifts
+const lakeAdd=()=>{if(xat('lake')>=0)return;xAdd('lake',LAKENAME,LAKEFOR,lakeReady,lakePaint);lakeRead();lakeTimer=setInterval(lakeRead,216e5);
+ need('lake.js','Lake').then(()=>{if(!xs.lake)return;lakeScene=lakeScene||Lake.create({seed:Date.now()&0x7fffffff});const i=xat('lake');if(i<0)return;if(cur!==i){const c=sheet(N,N);Lake.create({seed:1}).frame(c.getContext('2d'),N,N,0,lakeEnv());tiles[i].drawImage(c,0,0)}else if(!run)show(1/30)}).catch(()=>saySo(LAKENAME+' could not be loaded. Switch it off and on to try again.'))};
+const lakeDrop=()=>{xDrop('lake');clearInterval(lakeTimer);lakeDemo=''};
+// the frog: drawn over whatever is on the screen, after it (see show), never into the small pictures. He keeps off the screen during a celebration or a storm scene.
+// Where a ticker runs along the bottom he sits in it, since words only pass through there; anywhere else he looks at his corner first and moves or ducks if it holds words.
+let frog=null;const tone=(r,g,b,x,y)=>{const c=(look.b&&(x+y)&1?look.b:look.a)[(r&0xf8)<<8|(g&0xfc)<<3|b>>3];return[c&255,c>>8&255,c>>16&255]};
+const frogOn=dt=>{if(!frog)return;try{frog.frame(g,cv.width,cv.height,dt,{ms:shownAt(),wx:M.wxnow(),busy:!!M.cheering_()||sceneOn()||!!window.Cheers?.state().active,tone:look.a?tone:undefined,band:ww&&!onWall()?wh-N:0})}catch(e){console.error(e);frog=null;extra('frog',false);saySo('The frog hit a fault and is off until the page reloads.')}};
 // the scenes: held back while a celebration is on, and a celebration held back while a scene is on (see loop)
 let over=false,scenesUp=false,trying='',heardScene='',lateTick=0;const sceneOn=()=>xs.storms&&!!window.Interrupts?.on();
 const scenes=()=>need('interrupt.js','Interrupts').then(()=>{if(!scenesUp){scenesUp=true;Interrupts.init({M,live:()=>direct&&xs.storms,screen:cv});
@@ -194,6 +219,8 @@ const packLoad=()=>need('soundpack.js','SoundPack').then(()=>{if(!packUp){SoundP
 const packListen=now=>{now.snow=M.wxnow()===3;const was=heard;if(now.mine>was.mine)cue('score-any');else if(now.snow&&was.snow===false)cue('snow-start');else if(now.wet&&!was.wet&&!now.snow)cue('rain-start');else if(was.wet&&!now.wet&&!was.snow)cue('rain-end');else if(now.top&&now.top!==was.top)cue('headline');if(now.top&&now.top!==was.top)speak(now.top)};
 const extra=(k,on)=>{xs[k]=on;xbtn[k]?.setAttribute('aria-pressed',on);const oops=()=>saySo(EXTRAS[k][0]+' could not be loaded. Switch it off and on to try again.');
  if(k==='wall')on?wallAdd():wallDrop();
+ if(k==='lake'){$('laketry').style.display=on?'':'none';on?lakeAdd():lakeDrop()}
+ if(k==='frog'){$('frogtry').style.display=on?'':'none';if(on)need('frog.js','Frog').then(()=>{frog=frog||Frog.create({seed:Date.now()&0x7fffffff});if(!run)show(1/30)}).catch(oops);else if(!run&&M)show(1/30)}
  if(k==='storms'){$('scenetry').style.display=$('latenote').style.display=on?'':'none';if(on)scenes().then(()=>lateShow(Interrupts.state().late)).catch(oops);else{trying='';heardScene='';window.Interrupts?.hide()}}
  if(k==='sound'){$('volrow').style.display=on?'':'none';if(on){$('x-vol').value=Math.round(packVol()*100);packLoad().catch(oops);if(!snd)saySo('New sounds play once Sound is on. Tap Sound, above.')}else{clearInterval(packTimer);window.SoundPack?.stop()}}};
 const startExtras=()=>{const el=(t,p,...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e},box=$('extras'),news=el('p',{className:'hint'});news.setAttribute('role','status');saySo=t=>{news.textContent=t};
@@ -202,9 +229,15 @@ const startExtras=()=>{const el=(t,p,...c)=>{const e=Object.assign(document.crea
  vol.oninput=()=>{store('x-vol',vol.value);window.SoundPack?.setMaster(packVol())};vol.onchange=()=>cue('headline');pickScene.setAttribute('aria-label','Scene to try');
  ['tornado','severe','winter','squall','fog','cold','snow','lightning','iss','aurora','meteor','saturn','jupiter','mars','pairing','moon','twilight'].forEach(n=>pickScene.add(new Option(n==='iss'?'space station':n,n)));
  tryit.onclick=()=>{trying=pickScene.value;saySo('')};
- for(const k in EXTRAS){const b=xbtn[k]=el('button',{id:'x-'+k,textContent:EXTRAS[k][0]});b.setAttribute('aria-pressed','false');b.onclick=()=>{saySo('');store('x-'+k,xs[k]?'0':'1');extra(k,!xs[k]);if(k==='wall'&&xs.wall){arrange();marks()}};box.append(el('div',{className:'row'},b),el('p',{className:'hint',textContent:EXTRAS[k][1]}));
+ const lakePick=el('select',{id:'x-lakedemo'}),lakeTry=el('button',{id:'x-laketry',textContent:'Show me'}),frogPick=el('select',{id:'x-frogact'}),frogTry=el('button',{id:'x-frogtry',textContent:'Do it'});lakePick.setAttribute('aria-label','Lake preview');frogPick.setAttribute('aria-label','Frog trick');
+ [['lift','a bridge lift'],['ship','a lake freighter'],['gale','a gale'],['sunrise','sunrise over the lake'],['ice','winter ice']].forEach(([v,t])=>lakePick.add(new Option(t,v)));[['fly','catch a fly'],['puff','puff up'],['hop','hop across'],['bubble','blow a bubble'],['yawn','yawn']].forEach(([v,t])=>frogPick.add(new Option(t,v)));
+ lakeTry.onclick=()=>{const i=xat('lake');if(i<0||!lakeScene)return saySo('The lake scene is not loaded yet. If it stays that way, switch it off and on.');lakeDemo=lakePick.value;lakeDemoEnd=Date.now()+6e4;saySo('A one-minute preview. The word DEMO stays on the screen while it runs.');pick(i)};
+ frogTry.onclick=()=>{if(!frog)return saySo('The frog is not loaded yet. If he stays that way, switch him off and on.');saySo(frog.state().hidden?'He is off the screen while a celebration or a scene is on.':'');frog.force(frogPick.value);if(!run)show(1/30)};
+ for(const k in EXTRAS){const b=xbtn[k]=el('button',{id:'x-'+k,textContent:EXTRAS[k][0]});b.setAttribute('aria-pressed','false');b.onclick=()=>{saySo('');store('x-'+k,xs[k]?'0':'1');extra(k,!xs[k]);if((k==='wall'||k==='lake')&&xs[k]){arrange();marks()}};box.append(el('div',{className:'row'},b),el('p',{className:'hint',textContent:EXTRAS[k][1]}));
   if(k==='storms')box.append(el('div',{className:'row',id:'scenetry',style:'display:none'},pickScene,tryit,late),el('p',{className:'hint',id:'latenote',style:'display:none',textContent:'A few sky events in 2027 fall wholly between 11 PM and 7 AM, when the scenes keep quiet. Late sky events tonight lets tonight\'s one show, and switches itself off at noon.'}));
-  if(k==='sound')box.append(volrow)}box.append(news);
+  if(k==='sound')box.append(volrow);
+  if(k==='lake')box.append(el('div',{className:'row',id:'laketry',style:'display:none'},lakePick,lakeTry));
+  if(k==='frog')box.append(el('div',{className:'row',id:'frogtry',style:'display:none'},frogPick,frogTry))}box.append(news);
  let asked=new URLSearchParams(location.search).get('extras');try{if(asked===null&&parent!==window)asked=new URLSearchParams(parent.location.search).get('extras')}catch{}
  if(asked!==null){const l=asked.split(',');for(const k in xs)store('x-'+k,l.includes(k)?'1':'0')}
  for(const k in xs)if(store('x-'+k)==='1')extra(k,true)};
@@ -243,7 +276,7 @@ const pick=i=>{hold=HOLD;go(i)};
 // After a round of info modes comes one break: art and games, and seasonal modes when they are switched in, take turns.
 // Your own order is a list of titles; modes it does not name follow in their usual order.
 const rank=i=>{const r=order.indexOf(names[i]);return r<0?order.length+i:r},ranked=l=>l.sort((x,y)=>rank(x)-rank(y));
-const of=k=>{const l=kinds.map((v,i)=>v===k&&!skip.has(names[i])&&(i<M.count()||wallReady)?i:-1).filter(i=>i>=0);return shuffle?l:ranked(l)};
+const of=k=>{const l=kinds.map((v,i)=>v===k&&!skip.has(names[i])&&(i<M.count()||xm[i-M.count()].ready())?i:-1).filter(i=>i>=0);return shuffle?l:ranked(l)};
 // Shuffle draws from whatever has not shown yet this round (part 0: info, part 1: the breaks), and never the one that part showed last if there is another.
 const draw=(list,part)=>{let left=list.filter(i=>!shown[part].has(names[i]));if(!left.length){list.forEach(i=>shown[part].delete(names[i]));left=list}const other=left.filter(i=>i!==prior[part]),from=other.length?other:left;go(from[Math.random()*from.length|0])};
 const arrange=()=>ranked([...btn.keys()]).forEach(i=>$(['info','art','season'][kinds[i]]).append(btn[i]));
@@ -257,7 +290,7 @@ const onward=()=>{const info=of(0),a=arts?of(1):[],s=seas==='off'?[]:of(2).filte
  if(shuffle){const pool=[...a,...s];if(info.length&&(!pool.length||info.some(i=>!shown[0].has(names[i]))))return draw(info,0);shown[0].clear();return draw(pool,1)}
  if(info.length){const at=info.indexOf(cur),was=kinds[cur]===0?info.findIndex(i=>rank(i)>rank(cur)):0;if(at<0&&was>=0)return go(info[was]);if(at>=0&&at<info.length-1)return go(info[at+1]);if(!a.length&&!s.length)return go(info[0])}
  turn++;const from=s.length&&(turn&1||!a.length)?s:a;art=(art+1)%1e6;store('art',art);go(from[(a.length&&s.length?art>>1:art+from.length-1)%from.length])};
-const loop=t=>{requestAnimationFrame(loop);if(t-last<30)return;const dt=Math.min((t-last)/1000,.05);last=t;if(!run){if(scenesUp)sceneFrame();return}clock();since+=dt;if(!sceneOn()||window.Cheers?.state().active)window.Cheers?.frame();if(scenesUp)sceneFrame();if(over!==(onWall()||sceneOn()))document.body.classList.toggle('extra',over=!over);if(M.cheering_()||sceneOn())since-=dt;else if(hold>0)hold-=dt;else if(auto&&since>(onWall()?WALLFOR:kinds[cur]===0?LOOP:ART))onward();show(dt);effects()};
+const loop=t=>{requestAnimationFrame(loop);if(t-last<30)return;const dt=Math.min((t-last)/1000,.05);last=t;if(!run){if(scenesUp)sceneFrame();return}clock();since+=dt;if(!sceneOn()||window.Cheers?.state().active)window.Cheers?.frame();if(scenesUp)sceneFrame();if(over!==(onWall()||sceneOn()))document.body.classList.toggle('extra',over=!over);if(M.cheering_()||sceneOn())since-=dt;else if(hold>0)hold-=dt;else if(auto&&since>(onWall()?xm[cur-M.count()].secs:kinds[cur]===0?LOOP:ART))onward();show(dt);effects()};
 const leave=()=>{document.body.classList.remove('fill');store('fill','0');fit();dim();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
 let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add('idle'),3000)};
 (async()=>{
