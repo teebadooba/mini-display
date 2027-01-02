@@ -1,0 +1,13 @@
+{
+ "year": 2027,
+ "place": "Oak Park, Illinois (weather measured at O'Hare airport)",
+ "units": {
+  "temperature": "F",
+  "precip": "in",
+  "snow": "in",
+  "daylight": "h"
+ },
+ "days": {
+  "2027-01-01": {"tmax": 42, "tmin": 31, "precip": 0, "snow": 0, "daylight": 9.195, "moon": 0.824, "teams": {"blackhawks": "W 3-2"}, "missing": []}
+ }
+}
